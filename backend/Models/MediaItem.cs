@@ -22,5 +22,7 @@
 
         public ICollection<Season> Seasons { get; set; } = new List<Season>();
         public ICollection<Rating> Ratings { get; set; } = new List<Rating>();
+        public ICollection<Actor> Actors { get; set; } = new List<Actor>();
+        public ICollection<Genre> Genres { get; set; } = new List<Genre>();
     }
 }

@@ -14,10 +14,10 @@
         public string? Description { get; set; }
         public int DurationInSeconds { get; set; }
         public MediaType Type { get; set; }
-        public DateTime? ReleaseDate { get; set; }
+        public DateOnly? ReleaseDate { get; set; }
         public DateTime AddedDate { get; set; } = DateTime.UtcNow;
         public string? PosterUrl { get; set; }
-        public string? BackdropUrl { get; set; }
+        public string? BackdropUrl { get; set; } //movie background image in movie details page
         public string? HlsPlaylistUrl { get; set; }
 
         public ICollection<Season> Seasons { get; set; } = new List<Season>();

@@ -7,6 +7,8 @@ namespace backend.Infrastructure
 {
     public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
     {
+        public DbSet<backend.Models.Genre> Genre { get; set; } = default!;
+        public DbSet<backend.Models.Actor> Actor { get; set; } = default!;
         public AppDbContext(DbContextOptions<AppDbContext> options)
             : base(options) { }
 

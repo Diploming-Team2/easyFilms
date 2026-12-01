@@ -18,6 +18,7 @@ namespace backend.Controllers
             _context = context;
         }
 
+        // GET: api/Media
         [HttpGet]
         public async Task<ActionResult<IEnumerable<MediaCardDto>>> GetMediaCards()
         {
@@ -35,6 +36,7 @@ namespace backend.Controllers
             return Ok(mediaCards);
         }
 
+        // GET: api/Media/card-details/5
         [HttpGet("card-details/{id}")]
         public async Task<ActionResult<MediaCardDto>> GetMediaCard(Guid id)
         {
@@ -57,6 +59,7 @@ namespace backend.Controllers
             return Ok(mediaCard);
         }
 
+        // GET: api/Media/5
         [HttpGet("{id}")]
         public async Task<ActionResult<MediaDetailsDto>> GetMediaDetails(Guid id)
         {
@@ -83,15 +86,23 @@ namespace backend.Controllers
             return Ok(mediaDetails);
         }
 
+        // PUT: api/Media/5
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutMediaItem(Guid id, MediaItem media)
+        public async Task<IActionResult> PutMediaItem(Guid id, UpdateMediaDto updateMediaDto)
         {
-            if (id != media.Id)
+            var mediaItem = await _context.MediaItems.FindAsync(id);
+            if (mediaItem == null)
             {
-                return BadRequest();
+                return NotFound();
             }
 
-            _context.Entry(media).State = EntityState.Modified;
+            mediaItem.Title = updateMediaDto.Title;
+            mediaItem.Description = updateMediaDto.Description;
+            mediaItem.Type = Enum.Parse<MediaItem.MediaType>(updateMediaDto.Type);
+            mediaItem.ReleaseDate = updateMediaDto.ReleaseDate;
+            mediaItem.PosterUrl = updateMediaDto.PosterUrl;
+            mediaItem.BackdropUrl = updateMediaDto.BackdropUrl;
+            mediaItem.HlsPlaylistUrl = updateMediaDto.HlsPlaylistUrl;
 
             try
             {
@@ -112,13 +123,9 @@ namespace backend.Controllers
             return NoContent();
         }
 
-        bool MediaItemExists(Guid id)
-        {
-            return _context.MediaItems.Any(e => e.Id == id);
-        }
-
+        // POST: api/Media
         [HttpPost]
-        public async Task<ActionResult<MediaItem>> PostMediaItem(CreateMediaDto createMediaDto)
+        public async Task<ActionResult<MediaDetailsDto>> PostMediaItem(CreateMediaDto createMediaDto)
         {
             var mediaItem = new MediaItem
             {
@@ -135,9 +142,23 @@ namespace backend.Controllers
             _context.MediaItems.Add(mediaItem);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction("GetMediaItem", new { id = mediaItem.Id }, mediaItem);
+            var resultDto = new MediaDetailsDto(
+                mediaItem.Id,
+                mediaItem.Title,
+                mediaItem.Description,
+                mediaItem.DurationInSeconds,
+                mediaItem.Type.ToString(),
+                mediaItem.ReleaseDate,
+                mediaItem.PosterUrl,
+                mediaItem.BackdropUrl,
+                mediaItem.HlsPlaylistUrl,
+                null //no ratings yet
+            );
+
+            return CreatedAtAction(nameof(GetMediaDetails), new { id = mediaItem.Id }, resultDto);
         }
 
+        // DELETE: api/Media/5
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteMediaItem(Guid id)
         {
@@ -151,6 +172,11 @@ namespace backend.Controllers
             await _context.SaveChangesAsync();
 
             return NoContent();
+        }
+
+        bool MediaItemExists(Guid id)
+        {
+            return _context.MediaItems.Any(e => e.Id == id);
         }
     }
 }

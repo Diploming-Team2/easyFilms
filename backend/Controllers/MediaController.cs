@@ -104,21 +104,7 @@ namespace backend.Controllers
             mediaItem.BackdropUrl = updateMediaDto.BackdropUrl;
             mediaItem.HlsPlaylistUrl = updateMediaDto.HlsPlaylistUrl;
 
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!MediaItemExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }

@@ -94,6 +94,10 @@ namespace backend.Controllers
             }
 
             var result = await _signInManager.CheckPasswordSignInAsync(user, dto.Password, lockoutOnFailure: true);
+            if (result.IsLockedOut && UserBlocking.IsBlocked(user))
+            {
+                return Problem("Account is blocked.", statusCode: StatusCodes.Status403Forbidden);
+            }
             if (result.IsLockedOut)
             {
                 return Problem("Too many failed attempts. Try again later.", statusCode: StatusCodes.Status429TooManyRequests);

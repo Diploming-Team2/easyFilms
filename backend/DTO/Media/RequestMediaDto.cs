@@ -1,6 +1,6 @@
 ﻿namespace backend.DTO.Media
 {
-    public record UpdateMediaDto
+    public record RequestMediaDto
     (
         string Title,
         string? Description,

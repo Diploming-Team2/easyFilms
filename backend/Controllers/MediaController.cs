@@ -94,7 +94,7 @@ namespace backend.Controllers
         // PUT: api/Media/5
         [HttpPut("{id}")]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> PutMediaItem(Guid id, UpdateMediaDto updateMediaDto)
+        public async Task<IActionResult> PutMediaItem(Guid id, RequestMediaDto updateMediaDto)
         {
             var validationError = ValidateMedia(updateMediaDto.Type, updateMediaDto.HlsPlaylistUrl, out var mediaType);
             if (validationError != null)
@@ -134,7 +134,7 @@ namespace backend.Controllers
         // POST: api/Media
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public async Task<ActionResult<MediaDetailsDto>> PostMediaItem(CreateMediaDto createMediaDto)
+        public async Task<ActionResult<MediaDetailsDto>> PostMediaItem(RequestMediaDto createMediaDto)
         {
             var validationError = ValidateMedia(createMediaDto.Type, createMediaDto.HlsPlaylistUrl, out var mediaType);
             if (validationError != null)

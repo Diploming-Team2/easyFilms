@@ -18,14 +18,14 @@ public class GenresController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Genre>>> GetGenre()
     {
-        return await _context.Genre.ToListAsync();
+        return await _context.Genres.ToListAsync();
     }
 
     // GET: api/Genre/5
     [HttpGet("{id}")]
     public async Task<ActionResult<Genre>> GetGenre(System.Guid id)
     {
-        var genre = await _context.Genre.FindAsync(id);
+        var genre = await _context.Genres.FindAsync(id);
 
         if (genre == null)
         {
@@ -71,7 +71,7 @@ public class GenresController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Genre>> PostGenre(Genre genre)
     {
-        _context.Genre.Add(genre);
+        _context.Genres.Add(genre);
         await _context.SaveChangesAsync();
 
         return CreatedAtAction("GetGenre", new { id = genre.Id }, genre);
@@ -82,13 +82,13 @@ public class GenresController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteGenre(System.Guid? id)
     {
-        var genre = await _context.Genre.FindAsync(id);
+        var genre = await _context.Genres.FindAsync(id);
         if (genre == null)
         {
             return NotFound();
         }
 
-        _context.Genre.Remove(genre);
+        _context.Genres.Remove(genre);
         await _context.SaveChangesAsync();
 
         return NoContent();
@@ -96,6 +96,6 @@ public class GenresController : ControllerBase
 
     private bool GenreExists(System.Guid? id)
     {
-        return _context.Genre.Any(e => e.Id == id);
+        return _context.Genres.Any(e => e.Id == id);
     }
 }

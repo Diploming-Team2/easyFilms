@@ -17,14 +17,14 @@ public class ActorsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Actor>>> GetActor()
     {
-        return await _context.Actor.ToListAsync();
+        return await _context.Actors.ToListAsync();
     }
 
     // GET: api/Actor/5
     [HttpGet("{id}")]
     public async Task<ActionResult<Actor>> GetActor(System.Guid id)
     {
-        var actor = await _context.Actor.FindAsync(id);
+        var actor = await _context.Actors.FindAsync(id);
 
         if (actor == null)
         {
@@ -68,7 +68,7 @@ public class ActorsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Actor>> PostActor(Actor actor)
     {
-        _context.Actor.Add(actor);
+        _context.Actors.Add(actor);
         await _context.SaveChangesAsync();
 
         return CreatedAtAction("GetActor", new { id = actor.Id }, actor);
@@ -78,13 +78,13 @@ public class ActorsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteActor(System.Guid? id)
     {
-        var actor = await _context.Actor.FindAsync(id);
+        var actor = await _context.Actors.FindAsync(id);
         if (actor == null)
         {
             return NotFound();
         }
 
-        _context.Actor.Remove(actor);
+        _context.Actors.Remove(actor);
         await _context.SaveChangesAsync();
 
         return NoContent();
@@ -92,6 +92,6 @@ public class ActorsController : ControllerBase
 
     private bool ActorExists(System.Guid? id)
     {
-        return _context.Actor.Any(e => e.Id == id);
+        return _context.Actors.Any(e => e.Id == id);
     }
 }

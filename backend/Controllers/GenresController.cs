@@ -1,101 +1,130 @@
+using backend.DTO.Genre;
 using backend.Infrastructure;
 using backend.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-[Route("api/[controller]")]
-[ApiController]
-public class GenresController : ControllerBase
+namespace backend.Controllers
 {
-    private readonly AppDbContext _context;
-    public GenresController(AppDbContext context)
+    [Route("api/[controller]")]
+    [ApiController]
+    public class GenresController : ControllerBase
     {
-        _context = context;
-    }
+        private readonly AppDbContext _context;
 
-    // GET: api/Genre
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<Genre>>> GetGenre()
-    {
-        return await _context.Genres.ToListAsync();
-    }
-
-    // GET: api/Genre/5
-    [HttpGet("{id}")]
-    public async Task<ActionResult<Genre>> GetGenre(System.Guid id)
-    {
-        var genre = await _context.Genres.FindAsync(id);
-
-        if (genre == null)
+        public GenresController(AppDbContext context)
         {
-            return NotFound();
+            _context = context;
         }
 
-        return genre;
-    }
-
-    // PUT: api/Genre/5
-    [HttpPut("{id}")]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> PutGenre(System.Guid? id, Genre genre)
-    {
-        if (id != genre.Id)
+        // GET: api/Genre
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<GenreDto>>> GetGenre()
         {
-            return BadRequest();
+            var genres = await _context.Genres
+                .OrderBy(g => g.Name)
+                .Select(g => new GenreDto
+                (
+                    g.Id,
+                    g.Name,
+                    g.Slug
+                ))
+                .ToListAsync();
+            return Ok(genres);
         }
 
-        _context.Entry(genre).State = EntityState.Modified;
+        // GET: api/Genre/5
+        [HttpGet("{id}")]
+        public async Task<ActionResult<GenreDto>> GetGenre(Guid id)
+        {
+            var genre = await _context.Genres
+                .Where(g => g.Id == id)
+                .Select(g => new GenreDto
+                (
+                    g.Id,
+                    g.Name,
+                    g.Slug
+                ))
+                .FirstOrDefaultAsync();
 
-        try
-        {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            if (!GenreExists(id))
+            if (genre == null)
             {
                 return NotFound();
             }
-            else
-            {
-                throw;
-            }
+            return Ok(genre);
         }
 
-        return NoContent();
-    }
-
-    // POST: api/Genre
-    [HttpPost]
-    [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<Genre>> PostGenre(Genre genre)
-    {
-        _context.Genres.Add(genre);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction("GetGenre", new { id = genre.Id }, genre);
-    }
-
-    // DELETE: api/Genre/5
-    [HttpDelete("{id}")]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> DeleteGenre(System.Guid? id)
-    {
-        var genre = await _context.Genres.FindAsync(id);
-        if (genre == null)
+        // PUT: api/Genre/5
+        [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> PutGenre(Guid id, GenreRequestDto updateGenreDto)
         {
-            return NotFound();
+            var genre = await _context.Genres.FindAsync(id);
+            if (genre == null)
+            {
+                return NotFound();
+            }
+
+            var slug = updateGenreDto.Slug.ToLowerInvariant().Trim();
+            if(await _context.Genres.AnyAsync(g => g.Slug == slug && g.Id != id))
+            {
+                return BadRequest($"Genre with slug '{slug}' already exists.");
+            }
+            genre.Name = updateGenreDto.Name;
+            genre.Slug = slug;
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
 
-        _context.Genres.Remove(genre);
-        await _context.SaveChangesAsync();
+        // POST: api/Genre
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult<GenreDto>> PostGenre(GenreRequestDto createGenreDto)
+        {
+            var slug = createGenreDto.Slug.ToLowerInvariant().Trim();
+            if (await _context.Genres.AnyAsync(g => g.Slug == slug))
+            {
+                return BadRequest($"Genre with slug '{slug}' already exists.");
+            }
 
-        return NoContent();
-    }
+            var genre = new Genre
+            {
+                Id = Guid.NewGuid(),
+                //Name = dto.Name.Trim(), //think about adding trimming everywhere
+                Name = createGenreDto.Name,
+                Slug = slug,
+            };
 
-    private bool GenreExists(System.Guid? id)
-    {
-        return _context.Genres.Any(e => e.Id == id);
+            _context.Genres.Add(genre);
+            await _context.SaveChangesAsync();
+
+            var resultDto = new GenreDto(
+                genre.Id,
+                genre.Name,
+                genre.Slug
+            );
+
+            return CreatedAtAction(nameof(GetGenre), new { id = genre.Id }, resultDto);
+        }
+
+        // DELETE: api/Genre/5
+        [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteGenre(Guid id)
+        {
+            var genre = await _context.Genres.FindAsync(id);
+            if (genre == null)
+            {
+                return NotFound();
+            }
+
+            _context.Genres.Remove(genre);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
     }
 }

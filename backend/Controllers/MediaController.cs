@@ -1,6 +1,6 @@
 ﻿using Azure.Core;
 using backend.DTO.Media;
-using backend.DTO.Genres;
+using backend.DTO.Genre;
 using backend.Infrastructure;
 using backend.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -80,10 +80,11 @@ namespace backend.Controllers
                     m.BackdropUrl,
                     m.HlsPlaylistUrl,
                     m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
-                    m.Genres.Select(g => new GenreDto(g.Id, g.Name)).ToList(),
+                    m.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
                     m.Actors.Select(a => new ActorListDto(a.Id, a.Name)).ToList()
                 ))
                 .FirstOrDefaultAsync();
+
             if (mediaDetails == null)
             {
                 return NotFound();
@@ -94,7 +95,7 @@ namespace backend.Controllers
         // PUT: api/Media/5
         [HttpPut("{id}")]
         [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> PutMediaItem(Guid id, RequestMediaDto updateMediaDto)
+        public async Task<IActionResult> PutMediaItem(Guid id, MediaRequestDto updateMediaDto)
         {
             var validationError = ValidateMedia(updateMediaDto.Type, updateMediaDto.HlsPlaylistUrl, out var mediaType);
             if (validationError != null)
@@ -134,7 +135,7 @@ namespace backend.Controllers
         // POST: api/Media
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public async Task<ActionResult<MediaDetailsDto>> PostMediaItem(RequestMediaDto createMediaDto)
+        public async Task<ActionResult<MediaDetailsDto>> PostMediaItem(MediaRequestDto createMediaDto)
         {
             var validationError = ValidateMedia(createMediaDto.Type, createMediaDto.HlsPlaylistUrl, out var mediaType);
             if (validationError != null)
@@ -178,7 +179,7 @@ namespace backend.Controllers
                 mediaItem.BackdropUrl,
                 mediaItem.HlsPlaylistUrl,
                 null, //no ratings yet
-                mediaItem.Genres.Select(g => new GenreDto(g.Id, g.Name)).ToList(),
+                mediaItem.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
                 mediaItem.Actors.Select(a => new ActorListDto(a.Id, a.Name)).ToList()
             );
 

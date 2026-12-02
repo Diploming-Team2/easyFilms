@@ -1,13 +1,15 @@
+using backend.Infrastructure;
+using backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using backend.Models;
-using backend.Infrastructure;
 
 [Route("api/[controller]")]
 [ApiController]
 public class ActorsController : ControllerBase
 {
     private readonly AppDbContext _context;
+
     public ActorsController(AppDbContext context)
     {
         _context = context;
@@ -36,6 +38,7 @@ public class ActorsController : ControllerBase
 
     // PUT: api/Actor/5
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> PutActor(System.Guid? id, Actor actor)
     {
         if (id != actor.Id)
@@ -66,6 +69,7 @@ public class ActorsController : ControllerBase
 
     // POST: api/Actor
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Actor>> PostActor(Actor actor)
     {
         _context.Actors.Add(actor);
@@ -76,6 +80,7 @@ public class ActorsController : ControllerBase
 
     // DELETE: api/Actor/5
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteActor(System.Guid? id)
     {
         var actor = await _context.Actors.FindAsync(id);

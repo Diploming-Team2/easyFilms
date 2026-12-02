@@ -1,4 +1,4 @@
-﻿using backend.DTO.Genres;
+﻿using backend.DTO.Genre;
 
 namespace backend.DTO.Media
 {

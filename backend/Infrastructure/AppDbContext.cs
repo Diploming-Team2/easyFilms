@@ -7,6 +7,8 @@ namespace backend.Infrastructure
 {
     public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
     {
+        public DbSet<backend.Models.Genre> Genre { get; set; } = default!;
+        public DbSet<backend.Models.Actor> Actor { get; set; } = default!;
         public AppDbContext(DbContextOptions<AppDbContext> options)
             : base(options) { }
 
@@ -85,7 +87,7 @@ namespace backend.Infrastructure
                 .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<UserWatchHistory>()
-                 .HasOne(wh => wh.User)
+                .HasOne(wh => wh.User)
                 .WithMany(u => u.WatchHistory)
                 .HasForeignKey(wh => wh.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -106,6 +108,21 @@ namespace backend.Infrastructure
                 .IsUnique()
                 .HasFilter("\"EpisodeId\" IS NOT NULL");
 
+            modelBuilder.Entity<MediaItem>() //actor
+                .HasMany(m => m.Actors)
+                .WithMany(a => a.MediaItems)
+                .UsingEntity(j => j.ToTable("MediaItemActors"));
+
+            modelBuilder.Entity<Genre>(entity =>
+            {
+                entity.HasIndex(g => g.Name).IsUnique();
+                entity.HasIndex(g => g.Slug).IsUnique();
+            });
+
+            modelBuilder.Entity<MediaItem>() //genre
+                .HasMany(m => m.Genres)
+                .WithMany(g => g.MediaItems)
+                .UsingEntity(j => j.ToTable("MediaItemGenres"));
         }
     }
 }

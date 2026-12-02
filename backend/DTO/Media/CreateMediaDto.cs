@@ -8,6 +8,8 @@
         DateOnly? ReleaseDate,
         string? PosterUrl,
         string? BackdropUrl,
-        string? HlsPlaylistUrl
+        string? HlsPlaylistUrl,
+        List<Guid> GenreIds,
+        List<Guid> ActorIds
     );
 }

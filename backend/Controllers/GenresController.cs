@@ -1,7 +1,8 @@
+using backend.Infrastructure;
+using backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using backend.Models;
-using backend.Infrastructure;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -35,8 +36,8 @@ public class GenresController : ControllerBase
     }
 
     // PUT: api/Genre/5
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> PutGenre(System.Guid? id, Genre genre)
     {
         if (id != genre.Id)
@@ -66,8 +67,8 @@ public class GenresController : ControllerBase
     }
 
     // POST: api/Genre
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Genre>> PostGenre(Genre genre)
     {
         _context.Genre.Add(genre);
@@ -78,6 +79,7 @@ public class GenresController : ControllerBase
 
     // DELETE: api/Genre/5
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteGenre(System.Guid? id)
     {
         var genre = await _context.Genre.FindAsync(id);

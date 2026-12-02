@@ -7,8 +7,6 @@ namespace backend.Infrastructure
 {
     public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
     {
-        public DbSet<backend.Models.Genre> Genre { get; set; } = default!;
-        public DbSet<backend.Models.Actor> Actor { get; set; } = default!;
         public AppDbContext(DbContextOptions<AppDbContext> options)
             : base(options) { }
 
@@ -18,6 +16,8 @@ namespace backend.Infrastructure
         public DbSet<Season> Seasons { get; set; } = default!;
         public DbSet<UserFavorite> UserFavorites { get; set; } = default!;
         public DbSet<UserWatchHistory> UserWatchHistories { get; set; } = default!;
+        public DbSet<Genre> Genres { get; set; } = default!;
+        public DbSet<Actor> Actors { get; set; } = default!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

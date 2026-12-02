@@ -1,6 +1,6 @@
 ﻿namespace backend.DTO.Media
 {
-    public record FilterParamsDto
+    public record FilterParamsDto //UNFINISHED!!!
     (
         string? Title,
         string? Type,

@@ -1,6 +1,9 @@
-﻿using backend.DTO.Media;
+﻿using Azure.Core;
+using backend.DTO.Media;
+using backend.DTO.Genres;
 using backend.Infrastructure;
 using backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -76,7 +79,9 @@ namespace backend.Controllers
                     m.PosterUrl,
                     m.BackdropUrl,
                     m.HlsPlaylistUrl,
-                    m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null
+                    m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
+                    m.Genres.Select(g => new GenreDto(g.Id, g.Name)).ToList(),
+                    m.Actors.Select(a => new ActorListDto(a.Id, a.Name)).ToList()
                 ))
                 .FirstOrDefaultAsync();
             if (mediaDetails == null)
@@ -88,8 +93,23 @@ namespace backend.Controllers
 
         // PUT: api/Media/5
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> PutMediaItem(Guid id, UpdateMediaDto updateMediaDto)
         {
+            var validationError = ValidateMedia(updateMediaDto.Type, updateMediaDto.HlsPlaylistUrl, out var mediaType);
+            if (validationError != null)
+            {
+                return validationError;
+            }
+
+            var genres = await _context.Genres
+                .Where(g => updateMediaDto.GenreIds.Contains(g.Id))
+                .ToListAsync();
+
+            var actors = await _context.Actors
+                .Where(a => updateMediaDto.ActorIds.Contains(a.Id))
+                .ToListAsync();
+
             var mediaItem = await _context.MediaItems.FindAsync(id);
             if (mediaItem == null)
             {
@@ -98,11 +118,13 @@ namespace backend.Controllers
 
             mediaItem.Title = updateMediaDto.Title;
             mediaItem.Description = updateMediaDto.Description;
-            mediaItem.Type = Enum.Parse<MediaItem.MediaType>(updateMediaDto.Type);
+            mediaItem.Type = mediaType;
             mediaItem.ReleaseDate = updateMediaDto.ReleaseDate;
             mediaItem.PosterUrl = updateMediaDto.PosterUrl;
             mediaItem.BackdropUrl = updateMediaDto.BackdropUrl;
             mediaItem.HlsPlaylistUrl = updateMediaDto.HlsPlaylistUrl;
+            mediaItem.Genres = genres;
+            mediaItem.Actors = actors;
 
             await _context.SaveChangesAsync();
 
@@ -111,18 +133,35 @@ namespace backend.Controllers
 
         // POST: api/Media
         [HttpPost]
+        [Authorize(Roles = "Admin")]
         public async Task<ActionResult<MediaDetailsDto>> PostMediaItem(CreateMediaDto createMediaDto)
         {
+            var validationError = ValidateMedia(createMediaDto.Type, createMediaDto.HlsPlaylistUrl, out var mediaType);
+            if (validationError != null)
+            {
+                return validationError;
+            }
+
+            var genres = await _context.Genres
+                .Where(g => createMediaDto.GenreIds.Contains(g.Id))
+                .ToListAsync();
+
+            var actors = await _context.Actors
+                .Where(a => createMediaDto.ActorIds.Contains(a.Id))
+                .ToListAsync();
+
             var mediaItem = new MediaItem
             {
                 Id = Guid.NewGuid(),
                 Title = createMediaDto.Title,
                 Description = createMediaDto.Description,
-                Type = Enum.Parse<MediaItem.MediaType>(createMediaDto.Type),
+                Type = mediaType,
                 ReleaseDate = createMediaDto.ReleaseDate,
                 PosterUrl = createMediaDto.PosterUrl,
                 BackdropUrl = createMediaDto.BackdropUrl,
-                HlsPlaylistUrl = createMediaDto.HlsPlaylistUrl
+                HlsPlaylistUrl = createMediaDto.HlsPlaylistUrl,
+                Genres = genres,
+                Actors = actors
             };
 
             _context.MediaItems.Add(mediaItem);
@@ -138,7 +177,9 @@ namespace backend.Controllers
                 mediaItem.PosterUrl,
                 mediaItem.BackdropUrl,
                 mediaItem.HlsPlaylistUrl,
-                null //no ratings yet
+                null, //no ratings yet
+                mediaItem.Genres.Select(g => new GenreDto(g.Id, g.Name)).ToList(),
+                mediaItem.Actors.Select(a => new ActorListDto(a.Id, a.Name)).ToList()
             );
 
             return CreatedAtAction(nameof(GetMediaDetails), new { id = mediaItem.Id }, resultDto);
@@ -146,6 +187,7 @@ namespace backend.Controllers
 
         // DELETE: api/Media/5
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteMediaItem(Guid id)
         {
             var mediaItem = await _context.MediaItems.FindAsync(id);
@@ -160,9 +202,21 @@ namespace backend.Controllers
             return NoContent();
         }
 
-        bool MediaItemExists(Guid id)
+        private ActionResult? ValidateMedia(string type, string? hlsPlaylistUrl, out MediaItem.MediaType mediaType)
         {
-            return _context.MediaItems.Any(e => e.Id == id);
+            if (!Enum.TryParse(type, ignoreCase: true, out mediaType))
+            {
+                return BadRequest($"Invalid media type {type}.");
+            }
+
+            if(mediaType == MediaItem.MediaType.Series && !string.IsNullOrEmpty(hlsPlaylistUrl))
+            {
+                return BadRequest("Series cannot have an HLS playlist URL.");
+            }
+
+            return null;
         }
+
+        //MAKE SURE TO IMPLEMENT FILTRATION AND (possibly) PAGINATION LATER!!!
     }
 }

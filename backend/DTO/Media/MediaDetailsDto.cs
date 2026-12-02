@@ -1,4 +1,6 @@
-﻿namespace backend.DTO.Media
+﻿using backend.DTO.Genres;
+
+namespace backend.DTO.Media
 {
     public record MediaDetailsDto
     (
@@ -11,6 +13,8 @@
         string? PosterUrl,
         string? BackdropUrl,
         string? HlsPlaylistUrl,
-        int? Score
+        int? Score,
+        List<GenreDto> Genres,
+        List<ActorListDto> Actors
     );
 }

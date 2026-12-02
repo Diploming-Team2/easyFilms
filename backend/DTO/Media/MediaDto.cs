@@ -1,8 +1,8 @@
 ﻿namespace backend.DTO.Media
 {
-    public record ActorListDto
+    public record MediaDto
     (
         Guid Id,
-        string Name
+        string Title
     );
 }

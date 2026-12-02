@@ -1,7 +1,8 @@
+using backend.Infrastructure;
+using backend.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using backend.Models;
-using backend.Infrastructure;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -35,8 +36,8 @@ public class EpisodesController : ControllerBase
     }
 
     // PUT: api/Episode/5
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> PutEpisode(System.Guid? id, Episode episode)
     {
         if (id != episode.Id)
@@ -66,8 +67,8 @@ public class EpisodesController : ControllerBase
     }
 
     // POST: api/Episode
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Episode>> PostEpisode(Episode episode)
     {
         _context.Episodes.Add(episode);
@@ -78,6 +79,7 @@ public class EpisodesController : ControllerBase
 
     // DELETE: api/Episode/5
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteEpisode(System.Guid? id)
     {
         var episode = await _context.Episodes.FindAsync(id);

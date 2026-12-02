@@ -1,6 +1,6 @@
-﻿using Azure.Core;
-using backend.DTO.Media;
+﻿using backend.DTO.Media;
 using backend.DTO.Genre;
+using backend.DTO.Actor;
 using backend.Infrastructure;
 using backend.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Controllers
 {
-    [ApiController]
     [Route("api/[controller]")]
+    [ApiController]
     public class MediaController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -81,7 +81,7 @@ namespace backend.Controllers
                     m.HlsPlaylistUrl,
                     m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
                     m.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
-                    m.Actors.Select(a => new ActorListDto(a.Id, a.Name)).ToList()
+                    m.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList()
                 ))
                 .FirstOrDefaultAsync();
 
@@ -180,7 +180,7 @@ namespace backend.Controllers
                 mediaItem.HlsPlaylistUrl,
                 null, //no ratings yet
                 mediaItem.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
-                mediaItem.Actors.Select(a => new ActorListDto(a.Id, a.Name)).ToList()
+                mediaItem.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList()
             );
 
             return CreatedAtAction(nameof(GetMediaDetails), new { id = mediaItem.Id }, resultDto);

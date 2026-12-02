@@ -1,12 +1,14 @@
-﻿namespace backend.DTO.Actor
+﻿using backend.DTO.Media;
+
+namespace backend.DTO.Actor
 {
-    public record CreateActorDto
+    public record ActorRequestDto
     (
         string Name,
         string? Bio,
         string? Nationality,
         string? ProfileImageUrl,
         DateOnly? BirthDate,
-        ICollection<Guid>? MediaItemIds
+        List<Guid> MediaItemIds
     );
 }

@@ -1,102 +1,147 @@
+using backend.DTO.Actor;
+using backend.DTO.Media;
 using backend.Infrastructure;
 using backend.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-[Route("api/[controller]")]
-[ApiController]
-public class ActorsController : ControllerBase
+namespace backend.Controllers
 {
-    private readonly AppDbContext _context;
-
-    public ActorsController(AppDbContext context)
+    [Route("api/[controller]")]
+    [ApiController]
+    public class ActorsController : ControllerBase
     {
-        _context = context;
-    }
+        private readonly AppDbContext _context;
 
-    // GET: api/Actor
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<Actor>>> GetActor()
-    {
-        return await _context.Actors.ToListAsync();
-    }
-
-    // GET: api/Actor/5
-    [HttpGet("{id}")]
-    public async Task<ActionResult<Actor>> GetActor(System.Guid id)
-    {
-        var actor = await _context.Actors.FindAsync(id);
-
-        if (actor == null)
+        public ActorsController(AppDbContext context)
         {
-            return NotFound();
+            _context = context;
         }
 
-        return actor;
-    }
-
-    // PUT: api/Actor/5
-    [HttpPut("{id}")]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> PutActor(System.Guid? id, Actor actor)
-    {
-        if (id != actor.Id)
+        // GET: api/Actor
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<ActorCardDto>>> GetActor()
         {
-            return BadRequest();
+            var actors = await _context.Actors
+                .OrderBy(a => a.Name)
+                .Select(a => new ActorCardDto
+                (
+                    a.Id,
+                    a.Name,
+                    a.Nationality,
+                    a.ProfileImageUrl
+                ))
+                .ToListAsync();
+            return Ok(actors);
         }
 
-        _context.Entry(actor).State = EntityState.Modified;
-
-        try
+        // GET: api/Actor/5
+        [HttpGet("{id}")]
+        public async Task<ActionResult<ActorDetailsDto>> GetActorDetails(Guid id)
         {
-            await _context.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            if (!ActorExists(id))
+            var actor = await _context.Actors
+                .Where(a => a.Id == id)
+                .Select(a => new ActorDetailsDto
+                (
+                    a.Id,
+                    a.Name,
+                    a.Bio,
+                    a.Nationality,
+                    a.ProfileImageUrl,
+                    a.BirthDate,
+                    a.MediaItems.Select(m => new MediaDto(m.Id, m.Title)).ToList()
+                ))
+                .FirstOrDefaultAsync();
+            if (actor == null)
             {
                 return NotFound();
             }
-            else
-            {
-                throw;
-            }
+            return Ok(actor);
         }
 
-        return NoContent();
-    }
-
-    // POST: api/Actor
-    [HttpPost]
-    [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<Actor>> PostActor(Actor actor)
-    {
-        _context.Actors.Add(actor);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction("GetActor", new { id = actor.Id }, actor);
-    }
-
-    // DELETE: api/Actor/5
-    [HttpDelete("{id}")]
-    [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> DeleteActor(System.Guid? id)
-    {
-        var actor = await _context.Actors.FindAsync(id);
-        if (actor == null)
+        // PUT: api/Actor/5
+        [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> PutActor(Guid id, ActorRequestDto updateActorDto)
         {
-            return NotFound();
+            var actor = await _context.Actors
+                .Include(a => a.MediaItems)
+                .FirstOrDefaultAsync(a => a.Id == id);
+
+            if (actor == null)
+            {
+                return NotFound();
+            }
+
+            var mediaItems = await _context.MediaItems
+                .Where(m => updateActorDto.MediaItemIds.Contains(m.Id))
+                .ToListAsync();
+
+
+            actor.Name = updateActorDto.Name;
+            actor.Bio = updateActorDto.Bio;
+            actor.Nationality = updateActorDto.Nationality;
+            actor.ProfileImageUrl = updateActorDto.ProfileImageUrl;
+            actor.BirthDate = updateActorDto.BirthDate;
+            actor.MediaItems = mediaItems;
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
 
-        _context.Actors.Remove(actor);
-        await _context.SaveChangesAsync();
+        // POST: api/Actor
+        [HttpPost]
+        [Authorize(Roles = "Admin")]
+        public async Task<ActionResult<ActorDetailsDto>> PostActor(ActorRequestDto createActorDto)
+        {
+            var mediaItems = await _context.MediaItems
+                .Where(m => createActorDto.MediaItemIds.Contains(m.Id))
+                .ToListAsync();
 
-        return NoContent();
-    }
+            var actor = new Actor
+            {
+                Id = Guid.NewGuid(),
+                Name = createActorDto.Name,
+                Bio = createActorDto.Bio,
+                Nationality = createActorDto.Nationality,
+                ProfileImageUrl = createActorDto.ProfileImageUrl,
+                BirthDate = createActorDto.BirthDate,
+                MediaItems = mediaItems
+            };
 
-    private bool ActorExists(System.Guid? id)
-    {
-        return _context.Actors.Any(e => e.Id == id);
+            _context.Actors.Add(actor);
+            await _context.SaveChangesAsync();
+
+            var resultDto = new ActorDetailsDto(
+                actor.Id,
+                actor.Name,
+                actor.Bio,
+                actor.Nationality,
+                actor.ProfileImageUrl,
+                actor.BirthDate,
+                actor.MediaItems.Select(m => new MediaDto(m.Id, m.Title)).ToList()
+            );
+
+            return CreatedAtAction(nameof(GetActorDetails), new { id = actor.Id }, resultDto);
+        }
+
+        // DELETE: api/Actor/5
+        [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteActor(Guid id)
+        {
+            var actor = await _context.Actors.FindAsync(id);
+            if (actor == null)
+            {
+                return NotFound();
+            }
+
+            _context.Actors.Remove(actor);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
     }
 }

@@ -1,4 +1,5 @@
-﻿using backend.DTO.Genre;
+﻿using backend.DTO.Actor;
+using backend.DTO.Genre;
 
 namespace backend.DTO.Media
 {
@@ -15,6 +16,6 @@ namespace backend.DTO.Media
         string? HlsPlaylistUrl,
         int? Score,
         List<GenreDto> Genres,
-        List<ActorListDto> Actors
+        List<ActorDto> Actors
     );
 }

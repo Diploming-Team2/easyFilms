@@ -1,6 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
-
-// For more information on enabling Web API for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+﻿using backend.DTO.Auth;
+using backend.Infrastructure;
+using backend.Models;
+using backend.Services;
+using FluentValidation;
+using FluentValidation.Results;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 
 namespace backend.Controllers
 {
@@ -8,36 +14,180 @@ namespace backend.Controllers
     [ApiController]
     public class AuthController : ControllerBase
     {
-        // GET: api/<AuthController>
-        [HttpGet]
-        public IEnumerable<string> Get()
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly JwtTokenService _tokenService;
+        private readonly SesEmailService _emailService;
+        private readonly IValidator<RegisterDto> _registerValidator;
+        private readonly IValidator<LoginDto> _loginValidator;
+        private readonly IValidator<ForgotPasswordDto> _forgotPasswordValidator;
+        private readonly IValidator<ResetPasswordDto> _resetPasswordValidator;
+
+        public AuthController(
+            UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager,
+            JwtTokenService tokenService,
+            SesEmailService emailService,
+            IValidator<RegisterDto> registerValidator,
+            IValidator<LoginDto> loginValidator,
+            IValidator<ForgotPasswordDto> forgotPasswordValidator,
+            IValidator<ResetPasswordDto> resetPasswordValidator)
         {
-            return new string[] { "value1", "value2" };
+            _userManager = userManager;
+            _signInManager = signInManager;
+            _tokenService = tokenService;
+            _emailService = emailService;
+            _registerValidator = registerValidator;
+            _loginValidator = loginValidator;
+            _forgotPasswordValidator = forgotPasswordValidator;
+            _resetPasswordValidator = resetPasswordValidator;
         }
 
-        // GET api/<AuthController>/5
-        [HttpGet("{id}")]
-        public string Get(int id)
+        [HttpPost("register")]
+        public async Task<ActionResult<AuthResponseDto>> Register(RegisterDto dto)
         {
-            return "value";
+            dto.Email = dto.Email.Trim();
+
+            var validation = await _registerValidator.ValidateAsync(dto);
+            if (!validation.IsValid)
+            {
+                return ValidationFailed(validation);
+            }
+
+            if (await _userManager.FindByEmailAsync(dto.Email) != null)
+            {
+                ModelState.AddModelError(nameof(dto.Email), "Email is already taken.");
+                return ValidationProblem(ModelState);
+            }
+
+            var user = new ApplicationUser
+            {
+                UserName = dto.Email,
+                Email = dto.Email,
+                Privilege = ApplicationUser.UserPrivilege.User
+            };
+
+            var result = await _userManager.CreateAsync(user, dto.Password);
+            if (!result.Succeeded)
+            {
+                return IdentityFailed(result);
+            }
+
+            return Ok(_tokenService.CreateAuthResponse(user));
         }
 
-        // POST api/<AuthController>
-        [HttpPost]
-        public void Post([FromBody] string value)
+        [HttpPost("login")]
+        public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
         {
+            dto.Email = dto.Email.Trim();
+
+            var validation = await _loginValidator.ValidateAsync(dto);
+            if (!validation.IsValid)
+            {
+                return ValidationFailed(validation);
+            }
+
+            var user = await _userManager.FindByEmailAsync(dto.Email);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _signInManager.CheckPasswordSignInAsync(user, dto.Password, lockoutOnFailure: true);
+            if (result.IsLockedOut)
+            {
+                return Problem("Too many failed attempts. Try again later.", statusCode: StatusCodes.Status429TooManyRequests);
+            }
+            if (!result.Succeeded)
+            {
+                return Unauthorized();
+            }
+
+            return Ok(_tokenService.CreateAuthResponse(user));
         }
 
-        // PUT api/<AuthController>/5
-        [HttpPut("{id}")]
-        public void Put(int id, [FromBody] string value)
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword(ForgotPasswordDto dto)
         {
+            dto.Email = dto.Email.Trim();
+
+            var validation = await _forgotPasswordValidator.ValidateAsync(dto);
+            if (!validation.IsValid)
+            {
+                return ValidationFailed(validation);
+            }
+
+            var user = await _userManager.FindByEmailAsync(dto.Email);
+            if (user != null)
+            {
+                var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+                await _emailService.SendPasswordResetEmailAsync(user.Email!, token);
+            }
+
+            return Ok();
         }
 
-        // DELETE api/<AuthController>/5
-        [HttpDelete("{id}")]
-        public void Delete(int id)
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword(ResetPasswordDto dto)
         {
+            dto.Email = dto.Email.Trim();
+
+            var validation = await _resetPasswordValidator.ValidateAsync(dto);
+            if (!validation.IsValid)
+            {
+                return ValidationFailed(validation);
+            }
+
+            var user = await _userManager.FindByEmailAsync(dto.Email);
+            if (user == null)
+            {
+                ModelState.AddModelError("InvalidToken", "Invalid token.");
+                return ValidationProblem(ModelState);
+            }
+
+            var result = await _userManager.ResetPasswordAsync(user, dto.Token, dto.NewPassword);
+            if (!result.Succeeded)
+            {
+                return IdentityFailed(result);
+            }
+
+            return Ok();
+        }
+
+        [Authorize]
+        [HttpGet("me")]
+        public async Task<ActionResult<UserDto>> Me()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            return new UserDto
+            {
+                Id = user.Id,
+                Email = user.Email!,
+                Role = user.Privilege.ToString()
+            };
+        }
+
+        private ActionResult ValidationFailed(ValidationResult validation)
+        {
+            foreach (var error in validation.Errors)
+            {
+                ModelState.AddModelError(error.PropertyName, error.ErrorMessage);
+            }
+            return ValidationProblem(ModelState);
+        }
+
+        private ActionResult IdentityFailed(IdentityResult result)
+        {
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(error.Code, error.Description);
+            }
+            return ValidationProblem(ModelState);
         }
     }
 }

@@ -1,0 +1,140 @@
+# .github/workflows/easyfilms-ci-cd-backend.yaml
+# CI/CD pipeline: 
+#   builds backend Docker image
+#   pushes it to Amazon ECR (test environment).
+#   deploys it on AWS
+
+name: easyFilms CI/CD backend (test)
+
+# Run on push to develop, only when backend code, its task definition or this workflow change
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - backend/**
+      - deploy/ecs/test/easyfilms-test-backend.json
+      - .github/workflows/easyfilms-ci-cd-backend.yaml
+
+# Shared values for all jobs
+env:
+  IMAGE_NAME: easyfilms-test
+  AWS_REGION: eu-north-1
+
+jobs:
+  # This is job to build backend Docker image and push to AWS ECR
+  build_backend:
+    runs-on: ubuntu-latest
+    
+    # Least privilege for the GitHub token:
+    # id-token: write is required to request an OIDC token for AWS
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      # Each job starts on a clean machine, so the code must be fetched first
+      - name: Get code
+        uses: actions/checkout@v7
+      
+      # Authenticate to AWS with OIDC: short-lived credentials, no stored access keys
+      - name: Login to AWS
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_BUILD_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+     
+      # Log in to the ECR registry; the step id is used to read the registry URL
+      - name: Login to AWS ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2.2.0
+      
+      # Two tags for the same image:
+      #   IMAGE1 = commit SHA   -> traceable to the exact commit (used for deploys)
+      #   IMAGE2 = run number   -> human-readable, shows build order (1, 2, 3 ...)
+      # (ECR tags are immutable, so an existing tag can't be overwritten)
+      - name: Build and push docker image
+        run: |
+          IMAGE1=${{ steps.ecr.outputs.registry }}/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
+          IMAGE2=${{ steps.ecr.outputs.registry }}/${{ env.IMAGE_NAME }}-backend:${{ github.run_number }}
+          echo "::group::Build image"
+          docker build -f backend/Dockerfile -t $IMAGE1 -t $IMAGE2 .
+          echo "::endgroup::"
+          echo "::group::Push image (sha)"
+          docker push $IMAGE1
+          echo "::endgroup::"
+          echo "::group::Push image (number)"
+          docker push $IMAGE2
+          echo "::endgroup::"
+
+          # Log: which image was pushed
+          echo "Pushed image: $IMAGE1"
+          echo "Pushed image: $IMAGE2"
+
+          # Summary on the run page
+          echo "### Backend image pushed :rocket:" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Repository | ${{ env.IMAGE_NAME }}-backend |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Tag (SHA) | ${{ github.sha }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Tag (number) | ${{ github.run_number }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Branch | ${{ github.ref_name }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Triggered by | ${{ github.actor }} |" >> "$GITHUB_STEP_SUMMARY"
+  
+  # This is job to deploy backend Docker image to AWS test environment
+  deploy_backend:
+    needs: build_backend
+    runs-on: ubuntu-latest
+
+    # Least privilege for the GitHub token:
+    # id-token: write is required to request an OIDC token for AWS
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      # Each job starts on a clean machine, so the code must be fetched first
+      - name: Get code
+        uses: actions/checkout@v7
+      
+      # Authenticate to AWS with OIDC: short-lived credentials, no stored access keys
+      - name: Login to AWS
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Fill ${AWS_ACCOUNT_ID} in the template and build the image URI.
+      # id: prep -> lets next steps read this step's outputs
+      - name: Prepare task definition from template
+        id: prep
+        run: |
+          AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          echo "::add-mask::$AWS_ACCOUNT_ID"
+          export AWS_ACCOUNT_ID
+
+          envsubst < deploy/ecs/test/easyfilms-test-backend.json > task-def-backend.json
+
+          # Same URI as in build job, but registry is built from account + region
+          IMAGE=${AWS_ACCOUNT_ID}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.IMAGE_NAME }}-backend:${{ github.sha }}
+
+          # Step output: available later as steps.prep.outputs.image
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          
+      # Replace "image" of container "backend" in the JSON with the new image
+      - name: Put new image into task definition
+        id: render
+        uses: aws-actions/amazon-ecs-render-task-definition@v1.9.1
+        with:
+          task-definition: task-def-backend.json
+          container-name: backend
+          image: ${{ steps.prep.outputs.image }}
+
+      # Register new revision, update the service, wait until it is stable
+      - name: Deploy to ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2.6.4
+        with:
+          task-definition: ${{ steps.render.outputs.task-definition }}
+          service: easyfilms-test-backend-svc
+          cluster: easyfilms-test-cluster
+          wait-for-service-stability: true

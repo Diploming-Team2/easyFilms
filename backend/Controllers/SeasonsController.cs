@@ -18,7 +18,7 @@ namespace backend.Controllers
             _context = context;
         }
 
-        // GET: api/Seasons?mediaItemId=...
+        // GET: api/Seasons
         [HttpGet]
         public async Task<ActionResult<IEnumerable<SeasonDto>>> GetSeasons([FromQuery] Guid? mediaItemId)
         {

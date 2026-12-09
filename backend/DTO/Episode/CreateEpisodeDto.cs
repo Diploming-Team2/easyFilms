@@ -2,10 +2,12 @@
 {
     public record CreateEpisodeDto
     (
+        int EpisodeNumber,
         string Title,
-        int EpisodeNumber, //maybe remove in favor of automatic numbering based on existing episodes in the same season
-        int SeasonNumber,
-        DateOnly ReleaseDate,
-        Guid MediaId
+        string? Description,
+        int DurationInSeconds,
+        string? ThumbnailUrl,
+        string HlsPlaylistUrl,
+        Guid SeasonId
     );
 }

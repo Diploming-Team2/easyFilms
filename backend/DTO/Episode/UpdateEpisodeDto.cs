@@ -2,9 +2,11 @@
 {
     public record UpdateEpisodeDto
     (
+        int? EpisodeNumber,
         string? Title,
-        int? EpisodeNumber, //think about removing
-        int? SeasonNumber,
-        DateOnly? ReleaseDate
+        string? Description,
+        int? DurationInSeconds,
+        string? ThumbnailUrl,
+        string? HlsPlaylistUrl
     );
 }

@@ -15,7 +15,18 @@
         }
       ],
       "essential": true,
-      "environment": [],
+      "environment": [
+        {
+          "name": "Frontend__Url",
+          "value": "https://easyfilms-test.pp.ua"
+        }
+      ],
+      "secrets": [
+        {
+         "name": "Jwt__Key",
+         "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:easyfilms/test/jwt-key-ic6Cfr"
+        }
+      ],
       "environmentFiles": [],
       "mountPoints": [],
       "volumesFrom": [],
@@ -32,7 +43,7 @@
       "systemControls": []
     }
   ],
-  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/ecsTaskExecutionRole",
+  "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/easyfilms-test-backend-execution-role",
   "networkMode": "awsvpc",
   "volumes": [],
   "placementConstraints": [],

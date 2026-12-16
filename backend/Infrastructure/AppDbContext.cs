@@ -1,11 +1,12 @@
 ﻿using backend.Models;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Infrastructure
 {
-    public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
+    public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IDataProtectionKeyContext
     {
         public AppDbContext(DbContextOptions<AppDbContext> options)
             : base(options) { }
@@ -18,6 +19,7 @@ namespace backend.Infrastructure
         public DbSet<UserWatchHistory> UserWatchHistories { get; set; } = default!;
         public DbSet<Genre> Genres { get; set; } = default!;
         public DbSet<Actor> Actors { get; set; } = default!;
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = default!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

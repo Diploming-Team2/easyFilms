@@ -22,4 +22,27 @@ export const registerSchema = z.object({
   acceptTerms: z.boolean().refine((value) => value, 'Потрібно прийняти умови'),
 })
 
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, 'Вкажіть пароль'),
+  rememberMe: z.boolean(),
+})
+
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+})
+
+export const resetPasswordSchema = z
+  .object({
+    newPassword: passwordSchema,
+    confirmPassword: z.string().min(1, 'Повторіть пароль'),
+  })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    message: 'Паролі не збігаються',
+    path: ['confirmPassword'],
+  })
+
 export type RegisterFormValues = z.infer<typeof registerSchema>
+export type LoginFormValues = z.infer<typeof loginSchema>
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>

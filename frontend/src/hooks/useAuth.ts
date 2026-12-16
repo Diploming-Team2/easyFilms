@@ -8,6 +8,23 @@ interface RegisterRequest {
   password: string
 }
 
+interface LoginRequest {
+  email: string
+  password: string
+  rememberMe: boolean
+}
+
+interface GoogleLoginRequest {
+  code: string
+  rememberMe: boolean
+}
+
+interface ResetPasswordRequest {
+  email: string
+  token: string
+  newPassword: string
+}
+
 export function useRegister() {
   const setAuth = useAuthStore((state) => state.setAuth)
 
@@ -17,5 +34,41 @@ export function useRegister() {
       return response.data
     },
     onSuccess: (auth) => setAuth(auth, false),
+  })
+}
+
+export function useLogin() {
+  const setAuth = useAuthStore((state) => state.setAuth)
+
+  return useMutation({
+    mutationFn: async (data: LoginRequest) => {
+      const response = await api.post<AuthResponse>('/auth/login', data)
+      return response.data
+    },
+    onSuccess: (auth, data) => setAuth(auth, data.rememberMe),
+  })
+}
+
+export function useGoogleLogin() {
+  const setAuth = useAuthStore((state) => state.setAuth)
+
+  return useMutation({
+    mutationFn: async (data: GoogleLoginRequest) => {
+      const response = await api.post<AuthResponse>('/auth/google', data)
+      return response.data
+    },
+    onSuccess: (auth, data) => setAuth(auth, data.rememberMe),
+  })
+}
+
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (email: string) => api.post('/auth/forgot-password', { email }),
+  })
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (data: ResetPasswordRequest) => api.post('/auth/reset-password', data),
   })
 }

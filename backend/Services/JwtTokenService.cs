@@ -16,17 +16,20 @@ namespace backend.Services
             _configuration = configuration;
         }
 
-        public AuthResponseDto CreateAuthResponse(ApplicationUser user)
+        public AuthResponseDto CreateAuthResponse(ApplicationUser user, bool rememberMe = false)
         {
             var jwt = _configuration.GetSection("Jwt");
-            var expiresAt = DateTime.UtcNow.AddMinutes(jwt.GetValue<int>("ExpiresMinutes"));
+            var expiresAt = rememberMe
+                ? DateTime.UtcNow.AddDays(jwt.GetValue<int>("RememberMeDays"))
+                : DateTime.UtcNow.AddMinutes(jwt.GetValue<int>("ExpiresMinutes"));
             var role = user.Privilege.ToString();
 
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Email, user.Email!),
-                new Claim(ClaimTypes.Role, role)
+                new Claim(ClaimTypes.Role, role),
+                new Claim(JwtUserValidator.SecurityStampClaim, user.SecurityStamp ?? string.Empty)
             };
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Key"]!));

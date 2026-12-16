@@ -6,7 +6,7 @@ FROM node:26.13.1-alpine AS build
 WORKDIR /app
 
 # Copy dependency manifests first to leverage Docker layer caching
-COPY frontend/package.json frontend/package-lock.json /app/
+COPY /frontend/package.json /frontend/package-lock.json /app/
 
 # Install exact dependency versions from package-lock.json
 RUN npm ci
@@ -23,3 +23,6 @@ FROM nginx:1.30.7-alpine
 
 # Copy only the built files from the build stage
 COPY --from=build /app/dist /usr/share/nginx/html
+
+# Replace default nginx config: SPA fallback to index.html, hide nginx version
+COPY /frontend/nginx-conf/default.conf /etc/nginx/conf.d/default.conf

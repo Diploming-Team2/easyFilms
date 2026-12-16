@@ -7,6 +7,7 @@ using FluentValidation.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace backend.Controllers
 {
@@ -18,31 +19,38 @@ namespace backend.Controllers
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly JwtTokenService _tokenService;
         private readonly SesEmailService _emailService;
+        private readonly GoogleAuthService _googleAuthService;
         private readonly IValidator<RegisterDto> _registerValidator;
         private readonly IValidator<LoginDto> _loginValidator;
         private readonly IValidator<ForgotPasswordDto> _forgotPasswordValidator;
         private readonly IValidator<ResetPasswordDto> _resetPasswordValidator;
+        private readonly IValidator<GoogleLoginDto> _googleLoginValidator;
 
         public AuthController(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
             JwtTokenService tokenService,
             SesEmailService emailService,
+            GoogleAuthService googleAuthService,
             IValidator<RegisterDto> registerValidator,
             IValidator<LoginDto> loginValidator,
             IValidator<ForgotPasswordDto> forgotPasswordValidator,
-            IValidator<ResetPasswordDto> resetPasswordValidator)
+            IValidator<ResetPasswordDto> resetPasswordValidator,
+            IValidator<GoogleLoginDto> googleLoginValidator)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _tokenService = tokenService;
             _emailService = emailService;
+            _googleAuthService = googleAuthService;
             _registerValidator = registerValidator;
             _loginValidator = loginValidator;
             _forgotPasswordValidator = forgotPasswordValidator;
             _resetPasswordValidator = resetPasswordValidator;
+            _googleLoginValidator = googleLoginValidator;
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("register")]
         public async Task<ActionResult<AuthResponseDto>> Register(RegisterDto dto)
         {
@@ -76,6 +84,7 @@ namespace backend.Controllers
             return Ok(_tokenService.CreateAuthResponse(user));
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("login")]
         public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
         {
@@ -107,9 +116,52 @@ namespace backend.Controllers
                 return Unauthorized();
             }
 
-            return Ok(_tokenService.CreateAuthResponse(user));
+            return Ok(_tokenService.CreateAuthResponse(user, dto.RememberMe));
         }
 
+        [EnableRateLimiting("auth")]
+        [HttpPost("google")]
+        public async Task<ActionResult<AuthResponseDto>> GoogleLogin(GoogleLoginDto dto)
+        {
+            var validation = await _googleLoginValidator.ValidateAsync(dto);
+            if (!validation.IsValid)
+            {
+                return ValidationFailed(validation);
+            }
+
+            var payload = await _googleAuthService.GetUserFromCodeAsync(dto.Code);
+            if (payload == null)
+            {
+                return Unauthorized();
+            }
+
+            var user = await _userManager.FindByEmailAsync(payload.Email);
+            if (user == null)
+            {
+                user = new ApplicationUser
+                {
+                    UserName = payload.Email,
+                    Email = payload.Email,
+                    EmailConfirmed = true,
+                    Privilege = ApplicationUser.UserPrivilege.User
+                };
+
+                var result = await _userManager.CreateAsync(user);
+                if (!result.Succeeded)
+                {
+                    return IdentityFailed(result);
+                }
+            }
+
+            if (UserBlocking.IsBlocked(user))
+            {
+                return Problem("Account is blocked.", statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            return Ok(_tokenService.CreateAuthResponse(user, dto.RememberMe));
+        }
+
+        [EnableRateLimiting("auth")]
         [HttpPost("forgot-password")]
         public async Task<IActionResult> ForgotPassword(ForgotPasswordDto dto)
         {
@@ -131,6 +183,7 @@ namespace backend.Controllers
             return Ok();
         }
 
+        [EnableRateLimiting("auth")]
         [HttpPost("reset-password")]
         public async Task<IActionResult> ResetPassword(ResetPasswordDto dto)
         {

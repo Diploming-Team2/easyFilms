@@ -1,10 +1,13 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using backend.Infrastructure;
 using backend.Models;
 using backend.Services;
 using FluentValidation;
 using Npgsql.EntityFrameworkCore.PostgreSQL;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -61,9 +64,33 @@ namespace backend
             builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
                 options.TokenLifespan = TimeSpan.FromHours(1));
 
+            builder.Services.AddDataProtection()
+                .SetApplicationName("easyFilms")
+                .PersistKeysToDbContext<AppDbContext>();
+
+            builder.Services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                options.KnownIPNetworks.Clear();
+                options.KnownProxies.Clear();
+            });
+
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1)
+                    }));
+            });
+
             builder.Services.AddValidatorsFromAssemblyContaining<Program>();
             builder.Services.AddScoped<JwtTokenService>();
             builder.Services.AddScoped<SesEmailService>();
+            builder.Services.AddScoped<GoogleAuthService>();
 
             var jwt = builder.Configuration.GetSection("Jwt");
 
@@ -77,9 +104,15 @@ namespace backend
                         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Key"]!)),
                         ClockSkew = TimeSpan.Zero
                     };
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnTokenValidated = JwtUserValidator.ValidateAsync
+                    };
                 });
 
             var app = builder.Build();
+
+            app.UseForwardedHeaders();
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
@@ -90,6 +123,7 @@ namespace backend
 
             app.UseAuthentication();
             app.UseAuthorization();
+            app.UseRateLimiter();
 
             app.MapHealthChecks("/health");
 

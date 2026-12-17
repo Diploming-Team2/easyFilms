@@ -5,14 +5,16 @@ public record ProfileDto
     Guid Id,
     string? UserName,
     string? Email,
-    string Role
-
+    bool EmailConfirmed,
+    string? ProfilePictureUrl,
+    DateTime AddedAt,
+    string Privilege
 );
 
 public record UpdateProfileDto
 (
-    string? UserName
-
+    string? UserName,
+    string? ProfilePictureUrl
 );
 
 public record ChangePasswordDto

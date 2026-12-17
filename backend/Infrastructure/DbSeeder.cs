@@ -40,7 +40,7 @@ namespace backend.Infrastructure
                 UserName = email,
                 Email = email,
                 EmailConfirmed = true,
-                Privilege = UserPrivilege.Admin
+                Privilege = ApplicationUser.UserPrivilege.Admin
             };
 
             var result = await userManager.CreateAsync(admin, password);

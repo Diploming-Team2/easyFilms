@@ -76,12 +76,36 @@ namespace backend.Controllers
             };
 
             var result = await _userManager.CreateAsync(user, dto.Password);
+            var confirmationToken = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+            await _emailService.SendEmailConfirmationAsync(user.Email!, confirmationToken);
+
             if (!result.Succeeded)
             {
                 return IdentityFailed(result);
             }
 
             return Ok(_tokenService.CreateAuthResponse(user));
+        }
+
+        [EnableRateLimiting("auth")]
+        [HttpPost("confirm-email")]
+        public async Task<IActionResult> ConfirmEmail(ConfirmEmailDto dto)
+        {
+            var email = dto.Email.Trim();
+            var user = await _userManager.FindByEmailAsync(email);
+            if (user == null)
+            {
+                ModelState.AddModelError("InvalidToken", "Invalid confirmation request.");
+                return ValidationProblem(ModelState);
+            }
+
+            var result = await _userManager.ConfirmEmailAsync(user, dto.Token);
+            if (!result.Succeeded)
+            {
+                return IdentityFailed(result);
+            }
+
+            return Ok();
         }
 
         [EnableRateLimiting("auth")]

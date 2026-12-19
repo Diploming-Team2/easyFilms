@@ -67,7 +67,6 @@ namespace backend.Controllers
                 return BadRequest("SecondsWatched cannot be negative.");
             }
 
-            // Має бути передано рівно одне з полів: або MediaItemId (фільм), або EpisodeId (серія)
             if (dto.MediaItemId.HasValue == dto.EpisodeId.HasValue)
             {
                 return BadRequest("Provide either MediaItemId or EpisodeId, but not both.");

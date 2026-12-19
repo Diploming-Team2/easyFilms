@@ -49,6 +49,8 @@ namespace backend.Controllers
                     a.Bio,
                     a.Nationality,
                     a.ProfileImageUrl,
+                    a.StartOfCareer,
+                    a.EndOfCareer,
                     a.BirthDate,
                     a.MediaItems.Select(m => new MediaDto(m.Id, m.Title)).ToList()
                 ))
@@ -83,6 +85,8 @@ namespace backend.Controllers
             actor.Bio = updateActorDto.Bio;
             actor.Nationality = updateActorDto.Nationality;
             actor.ProfileImageUrl = updateActorDto.ProfileImageUrl;
+            actor.StartOfCareer = updateActorDto.StartOfCareer;
+            actor.EndOfCareer = updateActorDto.EndOfCareer;
             actor.BirthDate = updateActorDto.BirthDate;
             actor.MediaItems = mediaItems;
 
@@ -107,6 +111,8 @@ namespace backend.Controllers
                 Bio = createActorDto.Bio,
                 Nationality = createActorDto.Nationality,
                 ProfileImageUrl = createActorDto.ProfileImageUrl,
+                StartOfCareer = createActorDto.StartOfCareer,
+                EndOfCareer = createActorDto.EndOfCareer,
                 BirthDate = createActorDto.BirthDate,
                 MediaItems = mediaItems
             };
@@ -120,6 +126,8 @@ namespace backend.Controllers
                 actor.Bio,
                 actor.Nationality,
                 actor.ProfileImageUrl,
+                actor.StartOfCareer,
+                actor.EndOfCareer,
                 actor.BirthDate,
                 actor.MediaItems.Select(m => new MediaDto(m.Id, m.Title)).ToList()
             );

@@ -8,6 +8,8 @@ namespace backend.DTO.Actor
         string? Bio,
         string? Nationality,
         string? ProfileImageUrl,
+        DateOnly? StartOfCareer,
+        DateOnly? EndOfCareer,
         DateOnly? BirthDate,
         List<Guid> MediaItemIds
     );

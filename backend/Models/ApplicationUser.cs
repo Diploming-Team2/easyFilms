@@ -15,5 +15,6 @@ namespace backend.Models
         public ICollection<Rating> Ratings { get; set; } = new List<Rating>();
         public ICollection<UserFavorite> Favorites { get; set; } = new List<UserFavorite>();
         public ICollection<UserWatchHistory> WatchHistory { get; set; } = new List<UserWatchHistory>();
+        public ICollection<UserActorSubscription> SubscribedActors { get; set; } = new List<UserActorSubscription>();
     }
 }

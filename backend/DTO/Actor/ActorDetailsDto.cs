@@ -1,4 +1,5 @@
 ﻿using backend.DTO.Media;
+using backend.Models;
 
 namespace backend.DTO.Actor
 {
@@ -6,12 +7,15 @@ namespace backend.DTO.Actor
     (
         Guid Id,
         string Name,
-        string? Bio,
+        string? ShortBio,
+        string? FullBio,
+        double? Rating,
         string? Nationality,
         string? ProfileImageUrl,
         DateOnly? StartOfCareer,
         DateOnly? EndOfCareer,
         DateOnly? BirthDate,
+        List<ActorRole> Roles,
         List<MediaDto> MediaItems
     );
 }

@@ -19,8 +19,9 @@ namespace backend.Infrastructure
         public DbSet<UserWatchHistory> UserWatchHistories { get; set; } = default!;
         public DbSet<Genre> Genres { get; set; } = default!;
         public DbSet<Actor> Actors { get; set; } = default!;
+        public DbSet<UserActorSubscription> UserActorSubscriptions { get; set; } = default!;
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = default!;
-
+        public DbSet<Review> Reviews { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -29,9 +30,6 @@ namespace backend.Infrastructure
             modelBuilder.Entity<ApplicationUser>()
                 .Property(u => u.Privilege)
                 .HasConversion<string>();
-
-            //modelBuilder.Entity<Episode>()
-
 
             modelBuilder.Entity<MediaItem>()
                 .Property(m => m.Type)
@@ -125,6 +123,9 @@ namespace backend.Infrastructure
                 .HasMany(m => m.Genres)
                 .WithMany(g => g.MediaItems)
                 .UsingEntity(j => j.ToTable("MediaItemGenres"));
+
+            modelBuilder.Entity<UserActorSubscription>()
+                .HasKey(s => new { s.UserId, s.ActorId });
         }
     }
 }

@@ -9,8 +9,6 @@
         public int? EpisodeCount { get; set; }
         public DateTime? ReleaseDate { get; set; }
         public DateTime? FinishedDate { get; set; }
-        //public DateTime AddedDate { get; set; } = DateTime.UtcNow; //maybe remove, its only useful for "New Season Just Added" badge
-
         public Guid MediaItemId { get; set; }
         public MediaItem MediaItem { get; set; } = null!;
 

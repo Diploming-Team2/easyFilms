@@ -19,7 +19,12 @@
         public string? PosterUrl { get; set; }
         public string? BackdropUrl { get; set; } //movie background image in movie details page
         public string? HlsPlaylistUrl { get; set; }
-
+        public string? OriginalTitle { get; set; }
+        public string? Screenplay { get; set; } //scenario
+        public string? AgeRating { get; set; }
+        public List<string> Countries { get; set; } = new();
+        public List<string> Tags { get; set; } = new();
+        public ICollection<Review> Reviews { get; set; } = new List<Review>();
         public ICollection<Season> Seasons { get; set; } = new List<Season>();
         public ICollection<Rating> Ratings { get; set; } = new List<Rating>();
         public ICollection<Actor> Actors { get; set; } = new List<Actor>();

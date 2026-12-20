@@ -7,6 +7,7 @@ namespace backend.DTO.Media
     (
         Guid Id,
         string Title,
+        string? OriginalTitle,
         string? Description,
         int DurationInSeconds,
         string Type,
@@ -14,6 +15,10 @@ namespace backend.DTO.Media
         string? PosterUrl,
         string? BackdropUrl,
         string? HlsPlaylistUrl,
+        string? Screenplay,
+        string? AgeRating,
+        List<string> Countries,
+        List<string> Tags,
         int? Score,
         List<GenreDto> Genres,
         List<ActorDto> Actors

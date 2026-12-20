@@ -19,7 +19,7 @@ namespace backend.Controllers
             _context = context;
         }
 
-        // GET: api/Actor
+        // GET: api/Actors
         [HttpGet]
         public async Task<ActionResult<IEnumerable<ActorCardDto>>> GetActor()
         {
@@ -33,10 +33,11 @@ namespace backend.Controllers
                     a.ProfileImageUrl
                 ))
                 .ToListAsync();
+
             return Ok(actors);
         }
 
-        // GET: api/Actor/5
+        // GET: api/Actors/5
         [HttpGet("{id}")]
         public async Task<ActionResult<ActorDetailsDto>> GetActorDetails(Guid id)
         {
@@ -46,23 +47,28 @@ namespace backend.Controllers
                 (
                     a.Id,
                     a.Name,
-                    a.Bio,
+                    a.ShortBio,
+                    a.FullBio,
+                    a.Rating,
                     a.Nationality,
                     a.ProfileImageUrl,
                     a.StartOfCareer,
                     a.EndOfCareer,
                     a.BirthDate,
+                    a.Roles,
                     a.MediaItems.Select(m => new MediaDto(m.Id, m.Title)).ToList()
                 ))
                 .FirstOrDefaultAsync();
+
             if (actor == null)
             {
                 return NotFound();
             }
+
             return Ok(actor);
         }
 
-        // PUT: api/Actor/5
+        // PUT: api/Actors/5
         [HttpPut("{id}")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> PutActor(Guid id, ActorRequestDto updateActorDto)
@@ -80,14 +86,16 @@ namespace backend.Controllers
                 .Where(m => updateActorDto.MediaItemIds.Contains(m.Id))
                 .ToListAsync();
 
-
             actor.Name = updateActorDto.Name;
-            actor.Bio = updateActorDto.Bio;
+            actor.ShortBio = updateActorDto.ShortBio;
+            actor.FullBio = updateActorDto.FullBio;
+            actor.Rating = updateActorDto.Rating;
             actor.Nationality = updateActorDto.Nationality;
             actor.ProfileImageUrl = updateActorDto.ProfileImageUrl;
             actor.StartOfCareer = updateActorDto.StartOfCareer;
             actor.EndOfCareer = updateActorDto.EndOfCareer;
             actor.BirthDate = updateActorDto.BirthDate;
+            actor.Roles = updateActorDto.Roles.Distinct().ToList();
             actor.MediaItems = mediaItems;
 
             await _context.SaveChangesAsync();
@@ -95,7 +103,7 @@ namespace backend.Controllers
             return NoContent();
         }
 
-        // POST: api/Actor
+        // POST: api/Actors
         [HttpPost]
         [Authorize(Roles = "Admin")]
         public async Task<ActionResult<ActorDetailsDto>> PostActor(ActorRequestDto createActorDto)
@@ -108,12 +116,15 @@ namespace backend.Controllers
             {
                 Id = Guid.NewGuid(),
                 Name = createActorDto.Name,
-                Bio = createActorDto.Bio,
+                ShortBio = createActorDto.ShortBio,
+                FullBio = createActorDto.FullBio,
+                Rating = createActorDto.Rating,
                 Nationality = createActorDto.Nationality,
                 ProfileImageUrl = createActorDto.ProfileImageUrl,
                 StartOfCareer = createActorDto.StartOfCareer,
                 EndOfCareer = createActorDto.EndOfCareer,
                 BirthDate = createActorDto.BirthDate,
+                Roles = createActorDto.Roles.Distinct().ToList(),
                 MediaItems = mediaItems
             };
 
@@ -123,19 +134,22 @@ namespace backend.Controllers
             var resultDto = new ActorDetailsDto(
                 actor.Id,
                 actor.Name,
-                actor.Bio,
+                actor.ShortBio,
+                actor.FullBio,
+                actor.Rating,
                 actor.Nationality,
                 actor.ProfileImageUrl,
                 actor.StartOfCareer,
                 actor.EndOfCareer,
                 actor.BirthDate,
+                actor.Roles,
                 actor.MediaItems.Select(m => new MediaDto(m.Id, m.Title)).ToList()
             );
 
             return CreatedAtAction(nameof(GetActorDetails), new { id = actor.Id }, resultDto);
         }
 
-        // DELETE: api/Actor/5
+        // DELETE: api/Actors/5
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteActor(Guid id)

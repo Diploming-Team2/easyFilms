@@ -4,7 +4,8 @@
     (
         string Title,
         string? OriginalTitle,
-        string? Description,
+        string? ShortDescription,
+        string? FullDescription,
         int DurationInSeconds,
         string Type,
         DateOnly? ReleaseDate,

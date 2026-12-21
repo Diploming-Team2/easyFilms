@@ -8,7 +8,7 @@ namespace backend.DTO.Media
         Guid Id,
         string Title,
         string? OriginalTitle,
-        string? Description,
+        string? FullDescription,
         int DurationInSeconds,
         string Type,
         DateOnly? ReleaseDate,

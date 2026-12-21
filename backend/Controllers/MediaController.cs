@@ -1,10 +1,9 @@
-﻿using backend.DTO.Media;
+﻿using backend.DTO.Actor;
 using backend.DTO.Genre;
-using backend.DTO.Actor;
+using backend.DTO.Media;
 using backend.Infrastructure;
 using backend.Models;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,21 +20,95 @@ namespace backend.Controllers
             _context = context;
         }
 
-        // GET: api/Media
+        // GET: api/Media?title=...&type=Movie&genreIds=...&page=1&pageSize=20
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<MediaCardDto>>> GetMediaCards()
+        public async Task<ActionResult<IEnumerable<MediaCardDto>>> GetMediaCards([FromQuery] FilterParamsDto filter)
         {
-            var mediaCards = await _context.MediaItems
+            var query = _context.MediaItems.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(filter.Title))
+            {
+                var pattern = $"%{filter.Title.Trim()}%";
+                query = query.Where(m =>
+                    EF.Functions.ILike(m.Title, pattern) ||
+                    (m.OriginalTitle != null && EF.Functions.ILike(m.OriginalTitle, pattern)) ||
+                    (m.ShortDescription != null && EF.Functions.ILike(m.ShortDescription, pattern)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Type))
+            {
+                if (!Enum.TryParse<MediaItem.MediaType>(filter.Type, ignoreCase: true, out var mediaType))
+                {
+                    return BadRequest($"Invalid media type '{filter.Type}'.");
+                }
+                query = query.Where(m => m.Type == mediaType);
+            }
+
+            if (filter.ReleaseDateFrom.HasValue)
+            {
+                query = query.Where(m => m.ReleaseDate >= filter.ReleaseDateFrom.Value);
+            }
+
+            if (filter.ReleaseDateTo.HasValue)
+            {
+                query = query.Where(m => m.ReleaseDate <= filter.ReleaseDateTo.Value);
+            }
+
+            if (filter.ScoreFrom.HasValue)
+            {
+                query = query.Where(m => m.Ratings.Any() && m.Ratings.Average(r => r.Score) >= filter.ScoreFrom.Value);
+            }
+
+            if (filter.ScoreTo.HasValue)
+            {
+                query = query.Where(m => m.Ratings.Any() && m.Ratings.Average(r => r.Score) <= filter.ScoreTo.Value);
+            }
+
+            if (filter.GenreIds != null && filter.GenreIds.Count > 0)
+            {
+                query = query.Where(m => m.Genres.Any(g => filter.GenreIds.Contains(g.Id)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Country))
+            {
+                var country = filter.Country.Trim();
+                query = query.Where(m => m.Countries.Contains(country));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.AgeRating))
+            {
+                var ageRating = filter.AgeRating.Trim();
+                query = query.Where(m => m.AgeRating == ageRating);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Tag))
+            {
+                var tag = filter.Tag.Trim();
+                query = query.Where(m => m.Tags.Contains(tag));
+            }
+
+            var page = Math.Max(1, filter.Page);
+            var pageSize = Math.Clamp(filter.PageSize, 1, 100);
+
+            var mediaCards = await query
+                .OrderByDescending(m => m.ReleaseDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .Select(m => new MediaCardDto
                 (
-                    m.Id,
-                    m.Title,
-                    m.Type.ToString(),
-                    m.PosterUrl,
-                    m.ReleaseDate,
-                    m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null
+                     m.Id,
+                     m.Title,
+                     m.ShortDescription,
+                     m.Type.ToString(),
+                     m.PosterUrl,
+                     m.ReleaseDate,
+                     m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
+                     m.AgeRating,
+                     m.Tags,
+                     m.Genres.Select(g => g.Name).ToList()
                 ))
                 .ToListAsync();
+
             return Ok(mediaCards);
         }
 
@@ -49,16 +122,22 @@ namespace backend.Controllers
                 (
                     m.Id,
                     m.Title,
+                    m.ShortDescription,
                     m.Type.ToString(),
                     m.PosterUrl,
                     m.ReleaseDate,
-                    m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null
+                    m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
+                    m.AgeRating,
+                    m.Tags,
+                    m.Genres.Select(g => g.Name).ToList()
                 ))
                 .FirstOrDefaultAsync();
+
             if (mediaCard == null)
             {
                 return NotFound();
             }
+
             return Ok(mediaCard);
         }
 
@@ -72,13 +151,18 @@ namespace backend.Controllers
                 (
                     m.Id,
                     m.Title,
-                    m.Description,
+                    m.OriginalTitle,
+                    m.FullDescription,
                     m.DurationInSeconds,
                     m.Type.ToString(),
                     m.ReleaseDate,
                     m.PosterUrl,
                     m.BackdropUrl,
                     m.HlsPlaylistUrl,
+                    m.Screenplay,
+                    m.AgeRating,
+                    m.Countries,
+                    m.Tags,
                     m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
                     m.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
                     m.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList()
@@ -89,6 +173,7 @@ namespace backend.Controllers
             {
                 return NotFound();
             }
+
             return Ok(mediaDetails);
         }
 
@@ -103,6 +188,16 @@ namespace backend.Controllers
                 return validationError;
             }
 
+            var mediaItem = await _context.MediaItems
+                .Include(m => m.Genres)
+                .Include(m => m.Actors)
+                .FirstOrDefaultAsync(m => m.Id == id);
+
+            if (mediaItem == null)
+            {
+                return NotFound();
+            }
+
             var genres = await _context.Genres
                 .Where(g => updateMediaDto.GenreIds.Contains(g.Id))
                 .ToListAsync();
@@ -111,19 +206,20 @@ namespace backend.Controllers
                 .Where(a => updateMediaDto.ActorIds.Contains(a.Id))
                 .ToListAsync();
 
-            var mediaItem = await _context.MediaItems.FindAsync(id);
-            if (mediaItem == null)
-            {
-                return NotFound();
-            }
-
-            mediaItem.Title = updateMediaDto.Title;
-            mediaItem.Description = updateMediaDto.Description;
+            mediaItem.Title = updateMediaDto.Title.Trim();
+            mediaItem.OriginalTitle = updateMediaDto.OriginalTitle?.Trim();
+            mediaItem.ShortDescription = updateMediaDto.ShortDescription?.Trim();
+            mediaItem.FullDescription = updateMediaDto.FullDescription?.Trim();
+            mediaItem.DurationInSeconds = updateMediaDto.DurationInSeconds;
             mediaItem.Type = mediaType;
             mediaItem.ReleaseDate = updateMediaDto.ReleaseDate;
             mediaItem.PosterUrl = updateMediaDto.PosterUrl;
             mediaItem.BackdropUrl = updateMediaDto.BackdropUrl;
             mediaItem.HlsPlaylistUrl = updateMediaDto.HlsPlaylistUrl;
+            mediaItem.Screenplay = updateMediaDto.Screenplay?.Trim();
+            mediaItem.AgeRating = updateMediaDto.AgeRating?.Trim();
+            mediaItem.Countries = CleanList(updateMediaDto.Countries);
+            mediaItem.Tags = CleanList(updateMediaDto.Tags);
             mediaItem.Genres = genres;
             mediaItem.Actors = actors;
 
@@ -154,13 +250,20 @@ namespace backend.Controllers
             var mediaItem = new MediaItem
             {
                 Id = Guid.NewGuid(),
-                Title = createMediaDto.Title,
-                Description = createMediaDto.Description,
+                Title = createMediaDto.Title.Trim(),
+                OriginalTitle = createMediaDto.OriginalTitle?.Trim(),
+                ShortDescription = createMediaDto.ShortDescription?.Trim(),
+                FullDescription = createMediaDto.FullDescription?.Trim(),
+                DurationInSeconds = createMediaDto.DurationInSeconds,
                 Type = mediaType,
                 ReleaseDate = createMediaDto.ReleaseDate,
                 PosterUrl = createMediaDto.PosterUrl,
                 BackdropUrl = createMediaDto.BackdropUrl,
                 HlsPlaylistUrl = createMediaDto.HlsPlaylistUrl,
+                Screenplay = createMediaDto.Screenplay?.Trim(),
+                AgeRating = createMediaDto.AgeRating?.Trim(),
+                Countries = CleanList(createMediaDto.Countries),
+                Tags = CleanList(createMediaDto.Tags),
                 Genres = genres,
                 Actors = actors
             };
@@ -171,14 +274,19 @@ namespace backend.Controllers
             var resultDto = new MediaDetailsDto(
                 mediaItem.Id,
                 mediaItem.Title,
-                mediaItem.Description,
+                mediaItem.OriginalTitle,
+                mediaItem.FullDescription,
                 mediaItem.DurationInSeconds,
                 mediaItem.Type.ToString(),
                 mediaItem.ReleaseDate,
                 mediaItem.PosterUrl,
                 mediaItem.BackdropUrl,
                 mediaItem.HlsPlaylistUrl,
-                null, //no ratings yet
+                mediaItem.Screenplay,
+                mediaItem.AgeRating,
+                mediaItem.Countries,
+                mediaItem.Tags,
+                null,
                 mediaItem.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
                 mediaItem.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList()
             );
@@ -210,7 +318,7 @@ namespace backend.Controllers
                 return BadRequest($"Invalid media type {type}.");
             }
 
-            if(mediaType == MediaItem.MediaType.Series && !string.IsNullOrEmpty(hlsPlaylistUrl))
+            if (mediaType == MediaItem.MediaType.Series && !string.IsNullOrEmpty(hlsPlaylistUrl))
             {
                 return BadRequest("Series cannot have an HLS playlist URL.");
             }
@@ -218,6 +326,11 @@ namespace backend.Controllers
             return null;
         }
 
-        //MAKE SURE TO IMPLEMENT FILTRATION AND (possibly) PAGINATION LATER!!!
+        private static List<string> CleanList(IEnumerable<string>? items) =>
+            items?
+                .Select(x => x.Trim())
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList() ?? new List<string>();
     }
 }

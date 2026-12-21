@@ -11,7 +11,8 @@
         }
         public Guid Id { get; set; }
         public string Title { get; set; } = string.Empty;
-        public string? Description { get; set; }
+        public string? ShortDescription { get; set; } //movie description in movie card
+        public string? FullDescription { get; set; }
         public int DurationInSeconds { get; set; }
         public MediaType Type { get; set; }
         public DateOnly? ReleaseDate { get; set; }

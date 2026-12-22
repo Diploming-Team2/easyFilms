@@ -36,3 +36,6 @@ dist-ssr/
 *.sln
 *.sw?
 
+# Private keys and certificates
+*.pem
+*.key

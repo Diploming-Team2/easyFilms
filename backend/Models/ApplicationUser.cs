@@ -9,6 +9,7 @@ namespace backend.Models
             User,
             Admin
         }
+        public string? DisplayName { get; set; }
         public string? ProfilePictureUrl { get; set; }
         public DateTime AddedAt { get; set; } = DateTime.UtcNow;
         public UserPrivilege Privilege { get; set; }

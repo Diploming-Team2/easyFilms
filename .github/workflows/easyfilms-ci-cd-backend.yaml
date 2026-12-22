@@ -45,6 +45,13 @@ jobs:
           role-to-assume: ${{ secrets.AWS_BUILD_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      # Hide the AWS account ID in all logs of this job (it is part of the ECR registry URL).
+      # Must run before anything prints the registry, e.g. docker build/push or Trivy.
+      - name: Mask AWS account ID
+        run: |
+          AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          echo "::add-mask::$AWS_ACCOUNT_ID"
+
       # Log in to the ECR registry; the step id is used to read the registry URL
       - name: Login to AWS ECR
         id: ecr

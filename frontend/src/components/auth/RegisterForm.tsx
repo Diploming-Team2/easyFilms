@@ -27,7 +27,7 @@ function RegisterForm() {
     formState: { errors },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { name: '', email: '', password: '', acceptTerms: false },
+    defaultValues: { name: '', email: '', password: '', confirmPassword: '', acceptTerms: false },
   })
 
   const onSubmit = (values: RegisterFormValues) => {
@@ -84,12 +84,27 @@ function RegisterForm() {
             Пароль
           </label>
           <PasswordInput
-            {...register('password')}
+            {...register('password', { deps: 'confirmPassword' })}
             id="password"
             autoComplete="new-password"
             placeholder="Щонайменше 8 символів"
           />
           {errors.password && <span className={errorClass}>{errors.password.message}</span>}
+        </div>
+
+        <div>
+          <label htmlFor="confirmPassword" className={labelClass}>
+            Повторіть пароль
+          </label>
+          <PasswordInput
+            {...register('confirmPassword')}
+            id="confirmPassword"
+            autoComplete="new-password"
+            placeholder="Ще раз той самий пароль"
+          />
+          {errors.confirmPassword && (
+            <span className={errorClass}>{errors.confirmPassword.message}</span>
+          )}
         </div>
 
         <div>

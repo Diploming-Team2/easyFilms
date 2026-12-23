@@ -11,12 +11,6 @@ import ResetPasswordForm from './components/auth/ResetPasswordForm'
 import TermsPage from './pages/TermsPage'
 import PrivacyPage from './pages/PrivacyPage'
 import MainLayout from './components/layout/MainLayout'
-import ProfileLayout from './components/layout/ProfileLayout'
-import ProfileOverviewTab from './components/profile/ProfileOverviewTab'
-import MyListTab from './components/profile/MyListTab'
-import WatchHistoryTab from './components/profile/WatchHistoryTab'
-import SubscriptionsTab from './components/profile/SubscriptionsTab'
-import SettingsTab from './components/profile/SettingsTab'
 
 function App() {
   return (
@@ -35,13 +29,6 @@ function App() {
       <Route element={<MainLayout />}>
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/profile" element={<ProfileLayout />}>
-          <Route index element={<ProfileOverviewTab />} />
-          <Route path="list" element={<MyListTab />} />
-          <Route path="history" element={<WatchHistoryTab />} />
-          <Route path="subscriptions" element={<SubscriptionsTab />} />
-          <Route path="settings" element={<SettingsTab />} />
-        </Route>
       </Route>
     </Routes>
   )

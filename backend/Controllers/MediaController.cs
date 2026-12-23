@@ -102,7 +102,7 @@ namespace backend.Controllers
                      m.Type.ToString(),
                      m.PosterUrl,
                      m.ReleaseDate,
-                     m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
+                     m.Ratings.Any(r => r.Score != null) ? (double?)Math.Round(m.Ratings.Average(r => r.Score)!.Value, 1) : null,
                      m.AgeRating,
                      m.Tags,
                      m.Genres.Select(g => g.Name).ToList()
@@ -126,7 +126,7 @@ namespace backend.Controllers
                     m.Type.ToString(),
                     m.PosterUrl,
                     m.ReleaseDate,
-                    m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
+                    m.Ratings.Any(r => r.Score != null) ? (double?)Math.Round(m.Ratings.Average(r => r.Score)!.Value, 1) : null,
                     m.AgeRating,
                     m.Tags,
                     m.Genres.Select(g => g.Name).ToList()
@@ -163,7 +163,7 @@ namespace backend.Controllers
                     m.AgeRating,
                     m.Countries,
                     m.Tags,
-                    m.Ratings.Any() ? (int?)m.Ratings.Average(r => r.Score) : null,
+                    m.Ratings.Any(r => r.Score != null) ? (double?)Math.Round(m.Ratings.Average(r => r.Score)!.Value, 1) : null,
                     m.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
                     m.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList()
                 ))

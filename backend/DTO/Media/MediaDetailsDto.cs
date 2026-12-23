@@ -19,7 +19,7 @@ namespace backend.DTO.Media
         string? AgeRating,
         List<string> Countries,
         List<string> Tags,
-        int? Score,
+        double? Score,
         List<GenreDto> Genres,
         List<ActorDto> Actors
     );

@@ -8,7 +8,7 @@
         string Type,
         string? PosterUrl,
         DateOnly? ReleaseDate,
-        int? Score,
+        double? Score,
         string? AgeRating,
         List<string> Tags,
         List<string> Genres

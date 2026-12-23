@@ -21,6 +21,9 @@ RUN npm run build
 # Nginx stable on Alpine to serve static files
 FROM nginx:1.30.7-alpine
 
+# Base image may lag behind Alpine security fixes: upgrade OS packages at build time
+RUN apk upgrade --no-cache
+
 # Copy only the built files from the build stage
 COPY --from=build /app/dist /usr/share/nginx/html
 

@@ -8,6 +8,9 @@ import RegisterForm from './components/auth/RegisterForm'
 import LoginForm from './components/auth/LoginForm'
 import ForgotPasswordForm from './components/auth/ForgotPasswordForm'
 import ResetPasswordForm from './components/auth/ResetPasswordForm'
+import TermsPage from './pages/TermsPage'
+import PrivacyPage from './pages/PrivacyPage'
+import MainLayout from './components/layout/MainLayout'
 
 function App() {
   return (
@@ -22,6 +25,10 @@ function App() {
       <Route element={<PlansLayout />}>
         <Route path="/plans" element={<PlansPage />} />
         <Route path="/plans/period" element={<PlanPeriodPage />} />
+      </Route>
+      <Route element={<MainLayout />}>
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
       </Route>
     </Routes>
   )

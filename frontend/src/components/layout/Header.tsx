@@ -5,6 +5,8 @@ import watchPartyIcon from '@/assets/watchPartyIcon.svg'
 import aiAssistantIcon from '@/assets/aiAssistantIcon.svg'
 import profileIcon from '@/assets/profileIcon.svg'
 import { useAuthStore } from '@/stores/useAuthStore'
+import { useProfile } from '@/hooks/useUserProfile'
+import Avatar from '@/components/Avatar'
 
 const navLinks = [
   { label: 'Фільми', to: '/movies' },
@@ -16,6 +18,7 @@ const navLinks = [
 
 function Header() {
   const token = useAuthStore((state) => state.token)
+  const { data: profile } = useProfile()
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-bg/95 backdrop-blur">
@@ -73,13 +76,15 @@ function Header() {
             UA
           </button>
 
-          <Link
-            to={token ? '/profile' : '/login'}
-            aria-label={token ? 'Профіль' : 'Увійти'}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-fg transition-colors hover:border-fg-muted"
-          >
-            <img src={profileIcon} alt="Профіль" width={20} height={20} />
-          </Link>
+          <Link to={token ? '/profile' : '/login'} aria-label={token ? 'Профіль' : 'Увійти'}>
+            {token ? (
+            <Avatar src={profile?.ProfilePictureUrl} name={profile?.displayName ?? profile?.userName} size="md" />
+          ) : (
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-fg transition-colors hover:border-fg-muted">
+              <img src={profileIcon} alt="Профіль" width={20} height={20} />
+            </div>
+          )}
+        </Link>
         </div>
       </div>
     </header>

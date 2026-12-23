@@ -8,7 +8,10 @@ import { useRegister } from '../../hooks/useAuth'
 import PasswordInput from './PasswordInput'
 import GoogleButton from './GoogleButton'
 import {
+  bottomTextClass,
+  checkboxClass,
   errorClass,
+  formClass,
   inputClass,
   labelClass,
   submitButtonClass,
@@ -54,7 +57,7 @@ function RegisterForm() {
       <h1 className={titleClass}>Створіть акаунт</h1>
       <p className={subtitleClass}>Почніть дивитися вже сьогодні</p>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 flex flex-col gap-[18px]">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className={formClass}>
         <label className={labelClass}>
           Ім’я
           <input
@@ -62,7 +65,7 @@ function RegisterForm() {
             type="text"
             autoComplete="name"
             placeholder="Ваше ім’я"
-            className={`mt-2 ${inputClass}`}
+            className={`mt-1.5 lg:mt-2 ${inputClass}`}
           />
           {errors.name && <span className={errorClass}>{errors.name.message}</span>}
         </label>
@@ -74,7 +77,7 @@ function RegisterForm() {
             type="email"
             autoComplete="email"
             placeholder="name@example.com"
-            className={`mt-2 ${inputClass}`}
+            className={`mt-1.5 lg:mt-2 ${inputClass}`}
           />
           {errors.email && <span className={errorClass}>{errors.email.message}</span>}
         </label>
@@ -107,9 +110,9 @@ function RegisterForm() {
           )}
         </div>
 
-        <div>
-          <label className="flex items-start gap-2.5 text-sm leading-[1.4] text-fg-secondary">
-            <input {...register('acceptTerms')} type="checkbox" className="size-5 shrink-0 accent-accent" />
+        <div className="lg:mt-px">
+          <label className="flex items-start gap-2.5 text-[13px] leading-[1.4] text-fg-secondary lg:text-sm lg:leading-[1.4]">
+            <input {...register('acceptTerms')} type="checkbox" className={checkboxClass} />
             Я приймаю Умови використання та Політику конфіденційності
           </label>
           {errors.acceptTerms && <span className={errorClass}>{errors.acceptTerms.message}</span>}
@@ -117,22 +120,24 @@ function RegisterForm() {
 
         {errors.root && <p className="text-sm text-danger">{errors.root.message}</p>}
 
-        <button type="submit" disabled={registerUser.isPending} className={`mt-0.5 ${submitButtonClass}`}>
+        <button type="submit" disabled={registerUser.isPending} className={`mt-0.5 lg:mt-0 ${submitButtonClass}`}>
           {registerUser.isPending ? 'Реєстрація…' : 'Зареєструватися'}
         </button>
       </form>
 
       <GoogleButton />
 
-      <p className="mt-[19px] text-center text-[15px] leading-[18px] text-fg-secondary">
+      <p className={bottomTextClass}>
         Вже маєте акаунт?{' '}
         <Link to="/login" className="font-bold text-accent">
           Увійти
         </Link>
-        {' · '}
-        <Link to="/forgot-password" className="font-bold text-accent">
-          Забули пароль?
-        </Link>
+        <span className="hidden lg:inline">
+          {' · '}
+          <Link to="/forgot-password" className="font-bold text-accent">
+            Забули пароль?
+          </Link>
+        </span>
       </p>
     </div>
   )

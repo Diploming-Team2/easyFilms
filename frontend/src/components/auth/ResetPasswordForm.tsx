@@ -6,7 +6,14 @@ import { getErrorStatus, tooManyRequestsMessage } from '../../lib/errors'
 import { resetPasswordSchema, type ResetPasswordFormValues } from '../../lib/validations'
 import { useResetPassword } from '../../hooks/useAuth'
 import PasswordInput from './PasswordInput'
-import { errorClass, labelClass, submitButtonClass, subtitleClass, titleClass } from './formStyles'
+import {
+  errorClass,
+  formClass,
+  labelClass,
+  submitButtonClass,
+  subtitleClass,
+  titleClass,
+} from './formStyles'
 
 function ResetPasswordForm() {
   const navigate = useNavigate()
@@ -62,7 +69,7 @@ function ResetPasswordForm() {
       <h1 className={titleClass}>Новий пароль</h1>
       <p className={subtitleClass}>Придумайте новий пароль для входу в акаунт.</p>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 flex flex-col gap-[18px]">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className={formClass}>
         <div>
           <label htmlFor="newPassword" className={labelClass}>
             Новий пароль
@@ -102,7 +109,7 @@ function ResetPasswordForm() {
           </p>
         )}
 
-        <button type="submit" disabled={resetPassword.isPending} className={submitButtonClass}>
+        <button type="submit" disabled={resetPassword.isPending} className={`mt-1 lg:mt-0 ${submitButtonClass}`}>
           {resetPassword.isPending ? 'Зберігаємо…' : 'Зберегти пароль'}
         </button>
       </form>

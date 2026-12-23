@@ -7,7 +7,10 @@ import { useLogin } from '../../hooks/useAuth'
 import PasswordInput from './PasswordInput'
 import GoogleButton from './GoogleButton'
 import {
+  bottomTextClass,
+  checkboxClass,
   errorClass,
+  formClass,
   inputClass,
   labelClass,
   submitButtonClass,
@@ -62,7 +65,7 @@ function LoginForm() {
 
       {message && <p className="mt-4 text-sm text-accent">{message}</p>}
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 flex flex-col gap-[18px]">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className={formClass}>
         <label className={labelClass}>
           Електронна пошта
           <input
@@ -70,7 +73,7 @@ function LoginForm() {
             type="email"
             autoComplete="email"
             placeholder="name@example.com"
-            className={`mt-2 ${inputClass}`}
+            className={`mt-1.5 lg:mt-2 ${inputClass}`}
           />
           {errors.email && <span className={errorClass}>{errors.email.message}</span>}
         </label>
@@ -88,26 +91,26 @@ function LoginForm() {
           {errors.password && <span className={errorClass}>{errors.password.message}</span>}
         </div>
 
-        <div className="mt-[3px] flex items-center justify-between">
-          <label className="ml-1 flex items-center gap-[13px] text-sm text-fg-secondary">
-            <input {...register('rememberMe')} type="checkbox" className="size-5 shrink-0 accent-accent" />
+        <div className="flex items-center justify-between lg:mt-[3px]">
+          <label className="flex items-center gap-2.5 text-[13px] text-fg-secondary lg:ml-1 lg:gap-[13px] lg:text-sm">
+            <input {...register('rememberMe')} type="checkbox" className={checkboxClass} />
             Запам’ятати мене
           </label>
-          <Link to="/forgot-password" className="leading-[19px] font-bold text-accent">
+          <Link to="/forgot-password" className="text-[13px] leading-4 text-accent lg:text-base lg:leading-[19px] lg:font-bold">
             Забули пароль?
           </Link>
         </div>
 
         {errors.root && <p className="text-sm text-danger">{errors.root.message}</p>}
 
-        <button type="submit" disabled={loginUser.isPending} className={`mt-[3px] ${submitButtonClass}`}>
+        <button type="submit" disabled={loginUser.isPending} className={`mt-1.5 lg:mt-[3px] ${submitButtonClass}`}>
           {loginUser.isPending ? 'Вхід…' : 'Увійти'}
         </button>
       </form>
 
       <GoogleButton rememberMe={rememberMe} />
 
-      <p className="mt-[19px] text-center text-[15px] leading-[18px] text-fg-secondary">
+      <p className={bottomTextClass}>
         Немає акаунта?{' '}
         <Link to="/register" className="font-bold text-accent">
           Зареєструватися

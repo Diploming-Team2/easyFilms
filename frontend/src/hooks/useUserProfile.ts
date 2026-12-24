@@ -15,7 +15,7 @@ export function useProfile() {
   return useQuery({
     queryKey: ['profile'],
     queryFn: async () => {
-      const response = await api.get<ProfileDto>('/profile')
+      const response = await api.get<ProfileDto>('/Profile')
       return response.data
     },
     enabled: Boolean(token),

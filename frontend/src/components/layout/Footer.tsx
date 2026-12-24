@@ -9,7 +9,7 @@ function Footer() {
     <footer className="border-t border-line bg-surface">
       <div className="mx-auto max-w-[1440px] px-6 py-10">
         <div className="flex flex-col justify-between gap-8 md:flex-row">
-          {/* Brand */}
+          {/* brand */}
           <div className="max-w-[300px]">
             <Link to="/" aria-label="На головну">
               <img src={logo} alt="easyFilms" width={48} height={35} />
@@ -19,7 +19,7 @@ function Footer() {
             </p>
           </div>
 
-          {/* Navigation columns */}
+          {/* navigation columns */}
           <div className="flex flex-1 gap-30 text-sm">
             <div className="flex flex-col gap-3">
               <p className="font-bold text-fg">Розділи</p>

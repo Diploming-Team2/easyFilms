@@ -1,10 +1,7 @@
-using System.Text;
-using System.Threading.RateLimiting;
 using backend.Infrastructure;
 using backend.Models;
 using backend.Services;
 using FluentValidation;
-using Npgsql.EntityFrameworkCore.PostgreSQL;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -12,6 +9,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Npgsql.EntityFrameworkCore.PostgreSQL;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Threading.RateLimiting;
 
 namespace backend
 {
@@ -109,6 +110,20 @@ namespace backend
                         OnTokenValidated = JwtUserValidator.ValidateAsync
                     };
                 });
+
+            builder.Services.AddHttpClient<ArchiveOrgService>(client =>
+            {
+                client.BaseAddress = new Uri("https://archive.org/");
+            });
+
+            builder.Services.AddHttpClient<TmdbService>(client =>
+            {
+                client.BaseAddress = new Uri("https://api.themoviedb.org/3/");
+                client.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", builder.Configuration["Tmdb:ReadAccessToken"]);
+            });
+
+            builder.Services.AddScoped<MovieImportService>();
 
             var app = builder.Build();
 

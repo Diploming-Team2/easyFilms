@@ -13,6 +13,7 @@ const tabs = [
 
 function ProfileLayout() {
     const { data: profile } = useProfile()
+    const name = profile?.displayName ?? profile?.userName
   return (
     <div className="mx-auto px-6 py-4">
          <div className="mx-auto px-6">
@@ -23,10 +24,18 @@ function ProfileLayout() {
                 ]}
             />
             <div className="flex items-center gap-8 mt-10">
-                <Avatar src={profile?.ProfilePictureUrl} name={profile?.displayName ?? profile?.userName} size="lg" />
+                <Avatar src={profile?.ProfilePictureUrl} name={name} size="lg" />
                 <div>
+                  {name ? (
+                    <h1 className="text-3xl font-bold text-fg mt-8">{name}</h1>
+                  ) : (
                     <h1 className="text-3xl font-bold text-fg mt-8">[Ім'я користувача]</h1>
-                    <p className="mt-2 text-sm text-fg-muted">name@example.com</p>
+                  )}
+                    {profile?.email ? (
+                      <p className="mt-2 text-sm text-fg-muted">{profile.email}</p>
+                    ) : (
+                      <p className="mt-2 text-sm text-fg-muted">name@example.com</p>
+                    )}
                     <button
                         type="button"
                         className="flex h-12 w-48 items-center justify-center rounded-xl border border-line bg-surface text-xs font-bold text-fg transition-colors hover:border-fg-muted mt-4"
@@ -55,7 +64,7 @@ function ProfileLayout() {
         ))}
       </nav>
 
-      <div className="mt-8">
+      <div className="mt-6">
         <Outlet />
       </div>
     </div>

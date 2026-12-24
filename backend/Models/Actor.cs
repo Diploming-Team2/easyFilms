@@ -19,7 +19,7 @@ namespace backend.Models
         public string? FullBio { get; set; }
         public double? Rating { get; set; }
         public string? Nationality { get; set; }
-        public string? ProfileImageUrl { get; set; }
+        public string? ActorImageUrl { get; set; }
 
         public DateOnly? StartOfCareer { get; set; }
         public DateOnly? EndOfCareer { get; set; }

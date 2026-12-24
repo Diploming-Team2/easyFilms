@@ -5,6 +5,6 @@
         Guid Id,
         string Name,
         string? Nationality,
-        string? ProfileImageUrl
+        string? ActorImageUrl
     );
 }

@@ -30,7 +30,7 @@ namespace backend.Controllers
                     a.Id,
                     a.Name,
                     a.Nationality,
-                    a.ProfileImageUrl
+                    a.ActorImageUrl
                 ))
                 .ToListAsync();
 
@@ -51,7 +51,7 @@ namespace backend.Controllers
                     a.FullBio,
                     a.Rating,
                     a.Nationality,
-                    a.ProfileImageUrl,
+                    a.ActorImageUrl,
                     a.StartOfCareer,
                     a.EndOfCareer,
                     a.BirthDate,
@@ -91,7 +91,7 @@ namespace backend.Controllers
             actor.FullBio = updateActorDto.FullBio;
             actor.Rating = updateActorDto.Rating;
             actor.Nationality = updateActorDto.Nationality;
-            actor.ProfileImageUrl = updateActorDto.ProfileImageUrl;
+            actor.ActorImageUrl = updateActorDto.ActorImageUrl;
             actor.StartOfCareer = updateActorDto.StartOfCareer;
             actor.EndOfCareer = updateActorDto.EndOfCareer;
             actor.BirthDate = updateActorDto.BirthDate;
@@ -120,7 +120,7 @@ namespace backend.Controllers
                 FullBio = createActorDto.FullBio,
                 Rating = createActorDto.Rating,
                 Nationality = createActorDto.Nationality,
-                ProfileImageUrl = createActorDto.ProfileImageUrl,
+                ActorImageUrl = createActorDto.ActorImageUrl,
                 StartOfCareer = createActorDto.StartOfCareer,
                 EndOfCareer = createActorDto.EndOfCareer,
                 BirthDate = createActorDto.BirthDate,
@@ -138,7 +138,7 @@ namespace backend.Controllers
                 actor.FullBio,
                 actor.Rating,
                 actor.Nationality,
-                actor.ProfileImageUrl,
+                actor.ActorImageUrl,
                 actor.StartOfCareer,
                 actor.EndOfCareer,
                 actor.BirthDate,

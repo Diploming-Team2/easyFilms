@@ -11,7 +11,7 @@ namespace backend.DTO.Actor
         string? FullBio,
         double? Rating,
         string? Nationality,
-        string? ProfileImageUrl,
+        string? ActorImageUrl,
         DateOnly? StartOfCareer,
         DateOnly? EndOfCareer,
         DateOnly? BirthDate,

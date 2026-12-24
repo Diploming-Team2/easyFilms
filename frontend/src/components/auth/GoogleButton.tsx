@@ -68,7 +68,7 @@ function GoogleButton({ rememberMe = false }: GoogleButtonProps) {
 
   return (
     <>
-      <div className="mt-[18px] flex items-center gap-3">
+      <div className="mt-4 flex items-center gap-[17px] lg:mt-[18px] lg:gap-3">
         <span className="h-px flex-1 bg-line" />
         <span className="text-[13px] leading-4 text-fg-muted">або</span>
         <span className="h-px flex-1 bg-line" />
@@ -79,7 +79,7 @@ function GoogleButton({ rememberMe = false }: GoogleButtonProps) {
         onClick={handleClick}
         disabled={!ready || googleLogin.isPending}
         title={clientId ? undefined : 'Скоро буде доступно'}
-        className="mt-[19px] h-12 w-full rounded-[10px] border border-line-strong font-bold hover:border-fg-muted disabled:cursor-not-allowed"
+        className="mt-3 h-[50px] w-full rounded-[10px] border border-line text-[15px] font-bold lg:mt-[18px] lg:h-12 lg:border-line-strong lg:text-base hover:border-fg-muted disabled:cursor-not-allowed"
       >
         {googleLogin.isPending ? 'Вхід…' : 'Продовжити з Google'}
       </button>

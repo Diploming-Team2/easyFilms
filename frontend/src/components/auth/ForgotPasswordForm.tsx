@@ -6,6 +6,7 @@ import { forgotPasswordSchema, type ForgotPasswordFormValues } from '../../lib/v
 import { useForgotPassword } from '../../hooks/useAuth'
 import {
   errorClass,
+  formClass,
   inputClass,
   labelClass,
   submitButtonClass,
@@ -31,11 +32,11 @@ function ForgotPasswordForm() {
   return (
     <div className="w-full max-w-[400px]">
       <h1 className={titleClass}>Відновлення пароля</h1>
-      <p className="mt-2 max-w-[370px] leading-6 text-fg-secondary">
+      <p className="mt-[7px] text-sm leading-[21px] text-fg-secondary lg:mt-2 lg:max-w-[370px] lg:text-base lg:leading-[23px]">
         Вкажіть пошту, і ми надішлемо посилання для створення нового пароля.
       </p>
 
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 flex flex-col gap-[18px]">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className={formClass}>
         <label className={labelClass}>
           Електронна пошта
           <input
@@ -43,7 +44,7 @@ function ForgotPasswordForm() {
             type="email"
             autoComplete="email"
             placeholder="name@example.com"
-            className={`mt-2 ${inputClass}`}
+            className={`mt-1.5 lg:mt-2 ${inputClass}`}
           />
           {errors.email && <span className={errorClass}>{errors.email.message}</span>}
         </label>
@@ -67,7 +68,7 @@ function ForgotPasswordForm() {
         </button>
       </form>
 
-      <Link to="/login" className="mt-[18px] block text-center text-[15px] leading-[18px] font-bold text-accent">
+      <Link to="/login" className="mt-[26px] block text-center text-sm leading-[17px] font-bold text-accent lg:mt-[18px] lg:text-[15px] lg:leading-[18px]">
         ← Назад до входу
       </Link>
     </div>

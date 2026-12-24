@@ -12,10 +12,10 @@ public class ImportController : ControllerBase
         _importService = importService;
     }
 
-    [HttpPost("movies")]
-    public async Task<IActionResult> ImportMovies([FromQuery] int count = 20)
-    {
-        var addedCount = await _importService.ImportFromArchiveAsync(count);
-        return Ok(new { message = $"Імпортовано {addedCount} фільмів." });
-    }
+    //[HttpPost("movies")]
+    //public async Task<IActionResult> ImportMovies([FromQuery] int count = 20)
+    //{
+    //    var addedCount = await _importService.ImportFromArchiveAsync(count);
+    //    return Ok(new { message = $"Імпортовано {addedCount} фільмів." });
+    //}
 }

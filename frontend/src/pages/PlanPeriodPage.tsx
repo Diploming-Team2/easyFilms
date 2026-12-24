@@ -18,18 +18,18 @@ function PlanPeriodPage() {
   }
 
   return (
-    <div className="mx-auto mt-10 max-w-[960px] lg:mt-[82px]">
-      <h1 className="text-center text-[28px] leading-[39px] font-bold sm:text-[32px]">
+    <div className="mx-auto mt-4 max-w-[960px] lg:mt-[82px]">
+      <h1 className="text-center text-[26px] leading-[31px] font-bold md:text-[32px] md:leading-[39px]">
         Оберіть період оплати
       </h1>
-      <p className="mt-[11px] text-center text-sm leading-[17px] whitespace-pre text-fg-subtle">
+      <p className="mt-[9px] text-center text-[13px] leading-4 md:mt-[11px] md:text-sm md:leading-[17px] whitespace-pre text-fg-subtle">
         Тариф «{plan.name}»{'  ·  '}
         <Link to="/plans" className="hover:underline">
           Змінити
         </Link>
       </p>
 
-      <fieldset className="mt-[53px] grid gap-5 md:max-w-[940px] md:grid-cols-3">
+      <fieldset className="mt-6 grid gap-4 md:mt-[53px] md:gap-5 md:max-w-[940px] md:grid-cols-3">
         <legend className="sr-only">Період оплати</legend>
         {periods.map((period) => {
           const isSelected = period.months === selected
@@ -37,7 +37,7 @@ function PlanPeriodPage() {
           return (
             <label
               key={period.months}
-              className={`relative h-[170px] cursor-pointer rounded-2xl border px-[23px] pt-[21px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
+              className={`relative h-[110px] cursor-pointer rounded-2xl border px-[15px] pt-[19px] md:h-[170px] md:px-[23px] md:pt-[21px] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
                 isSelected
                   ? 'border-accent bg-accent-soft ring-1 ring-accent ring-inset'
                   : 'border-line bg-surface hover:border-line-strong'
@@ -52,18 +52,18 @@ function PlanPeriodPage() {
                 className="sr-only"
               />
               <span
-                className={`absolute top-[19px] right-[23px] size-5 rounded-full border-2 ${
+                className={`absolute top-[19px] right-[19px] size-5 md:right-[23px] rounded-full border-2 ${
                   isSelected ? 'border-accent bg-accent' : 'border-line'
                 }`}
               />
               <span className="block text-lg leading-[22px] font-bold">{period.title}</span>
-              <span className="mt-[26px] block text-[30px] leading-9 font-bold">
+              <span className="mt-2 block text-2xl leading-[29px] font-bold md:mt-[26px] md:text-[30px] md:leading-9">
                 {formatPrice(plan.monthlyPrice[period.months])}
-                <span className="relative -top-0.5 ml-2.5 text-[13px] leading-none font-normal text-fg-subtle">/ міс</span>
+                <span className="relative ml-[9px] text-[13px] leading-none font-normal text-fg-subtle md:-top-0.5 md:ml-2.5">/ міс</span>
               </span>
               {period.badge && (
                 <span
-                  className={`mt-[18px] inline-block rounded-[13px] px-3 text-xs leading-[26px] font-bold ${
+                  className={`mt-px block w-fit rounded-[13px] px-2.5 text-[11px] leading-[22px] font-bold md:mt-[18px] md:px-3 md:text-xs md:leading-[26px] ${
                     isSelected ? 'bg-accent text-on-accent' : 'bg-accent-soft text-accent'
                   }`}
                 >
@@ -75,22 +75,22 @@ function PlanPeriodPage() {
         })}
       </fieldset>
 
-      <div className="mt-10 flex justify-between border-t border-line pt-[17px] leading-[29px] font-bold md:max-w-[920px]">
+      <div className="mt-4 flex justify-between border-t border-line pt-[13px] text-[15px] leading-[25px] font-bold md:mt-10 md:pt-[17px] md:text-base md:leading-[29px] md:max-w-[920px]">
         <span>До сплати сьогодні</span>
-        <span className="text-2xl leading-[29px] text-accent">
+        <span className="text-[22px] leading-[27px] text-accent md:text-2xl md:leading-[29px]">
           {formatPrice(plan.monthlyPrice[selected] * selected)}
         </span>
       </div>
 
       <button
         type="button"
-        className="mx-auto mt-[39px] block h-[52px] w-full max-w-[440px] cursor-pointer rounded-lg bg-accent text-[15px] font-bold text-on-accent hover:brightness-110"
+        className="mx-auto mt-[29px] block h-[52px] w-full max-w-[440px] cursor-pointer rounded-[10px] md:mt-[39px] md:rounded-lg bg-accent text-[15px] font-bold text-on-accent hover:brightness-110"
       >
         Продовжити до оплати
       </button>
       <Link
         to="/plans"
-        className="mx-auto mt-[22px] block w-fit text-sm leading-[17px] text-accent hover:underline"
+        className="mx-auto mt-5 block w-fit text-sm leading-[17px] font-bold text-accent md:mt-[22px] md:font-normal hover:underline"
       >
         Назад до тарифів
       </Link>

@@ -15,12 +15,18 @@ const passwordSchema = z
   .regex(/[a-z]/, 'Потрібна мала латинська літера')
   .regex(/[0-9]/, 'Потрібна цифра')
 
-export const registerSchema = z.object({
-  name: z.string().trim().min(1, 'Вкажіть ім’я').max(50, 'Не більше 50 символів'),
-  email: emailSchema,
-  password: passwordSchema,
-  acceptTerms: z.boolean().refine((value) => value, 'Потрібно прийняти умови'),
-})
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Вкажіть ім’я').max(50, 'Не більше 50 символів'),
+    email: emailSchema,
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, 'Повторіть пароль'),
+    acceptTerms: z.boolean().refine((value) => value, 'Потрібно прийняти умови'),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    message: 'Паролі не збігаються',
+    path: ['confirmPassword'],
+  })
 
 export const loginSchema = z.object({
   email: emailSchema,

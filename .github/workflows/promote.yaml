@@ -1,0 +1,64 @@
+# .github/workflows/promote.yaml
+# Promote develop to candidate and main (the same commit SHA):
+#   runs on every push to develop
+#   waits for manual approval (environment "promote")
+#   pushes the same commit to candidate (test) and main (prod) atomically
+# Push to candidate starts the build + test deploy pipeline.
+# Push to main starts the prod pipeline (it has its own approval).
+
+name: Promote develop to candidate and main
+
+# This file is copied to candidate and main together with the code,
+# but it runs only on develop
+on:
+  push:
+    branches:
+      - develop
+
+# Only the latest push waits for approval: older waiting runs are cancelled
+concurrency:
+  group: promote
+  cancel-in-progress: true
+
+# GITHUB_TOKEN only reads the code. The push is done with the deploy key,
+# because pushes made with GITHUB_TOKEN don't trigger other workflows.
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+
+    # Manual approval. The deploy key secret is available only after approval.
+    environment: promote
+
+    steps:
+      # Get the code with the deploy key, so the next git push uses it.
+      # fetch-depth: 0 -> full history, needed to push the commit to other branches
+      - name: Get code
+        uses: actions/checkout@v7
+        with:
+          ssh-key: ${{ secrets.PROMOTE_DEPLOY_KEY }}
+          fetch-depth: 0
+
+      # Same SHA to both branches.
+      # --atomic: both branches are updated or none (they never diverge).
+      # No --force: if candidate or main has commits that develop doesn't,
+      # the push fails instead of overwriting history.
+      - name: Push commit to candidate and main
+        run: |
+          git push --atomic origin \
+            "${{ github.sha }}:refs/heads/candidate" \
+            "${{ github.sha }}:refs/heads/main"
+
+      # Summary on the run page
+      - name: Summary
+        run: |
+          echo "### Promoted :arrow_up:" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Commit (SHA) | ${{ github.sha }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| From | develop |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| To | candidate (test), main (prod) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Pushed by | ${{ github.actor }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Approved in | environment promote |" >> "$GITHUB_STEP_SUMMARY"

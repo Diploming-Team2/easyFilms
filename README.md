@@ -25,3 +25,18 @@ Both services should show `(healthy)` in the STATUS column.
 
 Backend connection string:
 `Host=localhost;Port=5432;Database=<DB_NAME>;Username=<DB_ADMIN>;Password=<DB_PASSWORD>`
+
+## Branches and deployment
+
+| Branch | Purpose | Who pushes |
+|---|---|---|
+| `develop` | development | whole team |
+| `candidate` | test environment | DevOps only |
+| `main` | production environment | DevOps only |
+
+**How code reaches test and production:**
+1. The team pushes to `develop`.
+2. DevOps promotes `develop` to `candidate`: images are built once, scanned with Trivy and deployed to the test environment.
+3. After testing and manual approval, the same code is deployed to production from the `main` branch.
+
+> Do not push directly to `candidate` or `main`.

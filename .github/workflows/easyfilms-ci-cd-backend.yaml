@@ -12,10 +12,6 @@ on:
   push:
     branches:
       - candidate
-    paths:
-      - backend/**
-      - deploy/ecs/test/easyfilms-test-backend.json
-      - .github/workflows/easyfilms-ci-cd-backend.yaml
 
 # Shared values for all jobs
 env:

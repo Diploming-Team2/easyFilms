@@ -7,11 +7,11 @@
 
 name: easyFilms CI/CD backend (test)
 
-# Run on push to develop, only when backend code, its task definition or this workflow change
+# Run on push to candidate, only when backend code, its task definition or this workflow change
 on:
   push:
     branches:
-      - develop
+      - candidate
     paths:
       - backend/**
       - deploy/ecs/test/easyfilms-test-backend.json

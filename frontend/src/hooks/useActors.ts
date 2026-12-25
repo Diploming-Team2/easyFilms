@@ -6,7 +6,7 @@ export function useActors() {
   return useQuery({
     queryKey: ['profile', 'actors'],
     queryFn: async () => {
-      const { data } = await api.get<Actor[]>('/Actors')
+      const { data } = await api.get<Actor[]>('/ActorSubscriptions')
       return data
     },
   })

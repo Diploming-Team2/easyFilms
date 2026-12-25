@@ -1,15 +1,20 @@
-export interface MovieCard {
-  id: string
+export interface MovieCard { // GET: api/Favorites
+  mediaItemId: string
   title: string
   posterUrl?: string | null
-  releaseYear: number
-  genre: string
+  releaseDate: string | null
+  score: number | null
+  genres: string[]
 }
 
-export interface ContinueWatchingItem {
+export interface ContinueWatchingItem { // GET: api/WatchHistory
   id: string
-  title: string
+  mediaItemId: string
+  mediaTitle: string
+  posterUrl?: string | null
   backdropUrl?: string | null
-  progressPercent: number // 0 to 100
-  remainingText: string
+  durationSeconds: number
+  secondsWatched: number
+  isFinished: boolean
+  lastWatchedAt: string
 }

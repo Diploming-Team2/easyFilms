@@ -39,6 +39,8 @@ namespace backend.Controllers
                     h.MediaItemId ?? h.Episode!.Season.MediaItemId,
                     h.MediaItem != null ? h.MediaItem.Title : h.Episode!.Season.MediaItem.Title,
                     h.MediaItem != null ? h.MediaItem.PosterUrl : h.Episode!.Season.MediaItem.PosterUrl,
+                    h.MediaItem != null ? h.MediaItem.BackdropUrl : h.Episode!.Season.MediaItem.BackdropUrl,
+                    h.MediaItem != null ? h.MediaItem.DurationInSeconds : h.Episode!.DurationInSeconds,
                     h.EpisodeId,
                     h.Episode != null ? h.Episode.Title : null,
                     h.Episode != null ? h.Episode.EpisodeNumber : null,
@@ -54,7 +56,7 @@ namespace backend.Controllers
 
         // POST: api/WatchHistory (Upsert)
         [HttpPost]
-        public async Task<ActionResult<WatchHistoryDto>> UpsertWatchHistory(UpsertWatchHistoryDto dto)
+        public async Task<ActionResult<WatchHistoryDto>> UpsertWatchHistory(WatchHistoryRequestDto dto)
         {
             var userId = GetCurrentUserId();
             if (userId == null)

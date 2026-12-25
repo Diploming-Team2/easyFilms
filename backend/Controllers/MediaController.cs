@@ -113,6 +113,7 @@ namespace backend.Controllers
         }
 
         // GET: api/Media/card-details/5
+        //uneeded, think about deleting
         [HttpGet("card-details/{id}")]
         public async Task<ActionResult<MediaCardDto>> GetMediaCard(Guid id)
         {

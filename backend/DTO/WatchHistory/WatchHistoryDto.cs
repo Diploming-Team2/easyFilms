@@ -6,6 +6,8 @@
         Guid? MediaItemId,
         string? MediaTitle,
         string? PosterUrl,
+        string? BackdropUrl,
+        int DurationSeconds,
         Guid? EpisodeId,
         string? EpisodeTitle,
         int? EpisodeNumber,
@@ -13,13 +15,5 @@
         int SecondsWatched,
         bool IsFinished,
         DateTime LastWatchedAt
-    );
-
-    public record UpsertWatchHistoryDto
-    (
-        Guid? MediaItemId,
-        Guid? EpisodeId,
-        int SecondsWatched,
-        bool IsFinished
     );
 }

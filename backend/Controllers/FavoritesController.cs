@@ -31,16 +31,21 @@ namespace backend.Controllers
             }
 
             var favorites = await _context.UserFavorites
-                .Where(f => f.UserId == userId.Value)
-                .OrderByDescending(f => f.AddedAt)
-                .Select(f => new FavoriteDto
-                (
-                    f.MediaItemId,
-                    f.MediaItem.Title,
-                    f.MediaItem.PosterUrl,
-                    f.AddedAt
-                ))
-                .ToListAsync();
+            .Where(f => f.UserId == userId.Value)
+            .OrderByDescending(f => f.AddedAt)
+            .Select(f => new FavoriteDto
+            (
+                f.MediaItemId,
+                f.MediaItem.Title,
+                f.MediaItem.PosterUrl,
+                f.MediaItem.ReleaseDate,
+                f.MediaItem.Ratings.Any(r => r.Score != null)
+                    ? (double?)Math.Round(f.MediaItem.Ratings.Average(r => r.Score)!.Value, 1)
+                    : null,
+                f.MediaItem.Genres.Select(g => g.Name).ToList(),
+                f.AddedAt
+            ))
+            .ToListAsync();
 
             return Ok(favorites);
         }

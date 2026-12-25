@@ -1,13 +1,14 @@
 # .github/workflows/easyfilms-ci-cd-frontend.yaml
-# CI/CD pipeline:
-#   builds frontend Docker image
+# CI/CD pipeline (branch candidate):
+#   builds frontend Docker image ONCE
 #   scans it for vulnerabilities (Trivy)
-#   pushes it to Amazon ECR (test environment)
-#   deploys it on AWS
+#   pushes the same image to Amazon ECR test and prod
+#   deploys it to the test environment
+# Production deploy is done by a separate workflow (branch main) from ECR prod.
 
-name: easyFilms CI/CD frontend (test)
+name: easyFilms CI/CD frontend (candidate)
 
-# Run on push to candidate, only when frontend code, its task definition or this workflow change
+# Run on every push to candidate (both images are always built)
 on:
   push:
     branches:
@@ -15,11 +16,12 @@ on:
 
 # Shared values for all jobs
 env:
-  IMAGE_NAME: easyfilms-test
+  IMAGE_NAME_TEST: easyfilms-test
+  IMAGE_NAME_PROD: easyfilms-prod
   AWS_REGION: eu-north-1
 
 jobs:
-  # This is job to build frontend Docker image, scan it and push to AWS ECR
+  # Build frontend image, scan it, push it to ECR test and ECR prod
   build_frontend:
     runs-on: ubuntu-latest
 
@@ -34,85 +36,122 @@ jobs:
       - name: Get code
         uses: actions/checkout@v7
 
-      # Authenticate to AWS with OIDC: short-lived credentials, no stored access keys
-      - name: Login to AWS
+      # ---------- TEST account ----------
+
+      # Authenticate to AWS test account with OIDC: short-lived credentials, no stored access keys
+      - name: Login to AWS (test)
         uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
-          role-to-assume: ${{ secrets.AWS_BUILD_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_TEST_ECR_PUSH_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # Hide the AWS account ID in all logs of this job (it is part of the ECR registry URL).
+      # Hide the test account ID in all logs of this job (it is part of the ECR registry URL).
       # Must run before anything prints the registry, e.g. docker build/push or Trivy.
-      - name: Mask AWS account ID
+      - name: Mask AWS account ID (test)
         run: |
-          AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-          echo "::add-mask::$AWS_ACCOUNT_ID"
+          AWS_ACCOUNT_ID_TEST=$(aws sts get-caller-identity --query Account --output text)
+          echo "::add-mask::$AWS_ACCOUNT_ID_TEST"
 
-      # Log in to the ECR registry; the step id is used to read the registry URL
-      - name: Login to AWS ECR
-        id: ecr
+      # Log in to ECR test; the step id is used to read the registry URL
+      - name: Login to AWS ECR (test)
+        id: ecr_test
         uses: aws-actions/amazon-ecr-login@v2.2.0
 
       # Build the image locally (not pushed yet), so it can be scanned first.
       # Two tags for the same image:
-      #   image_sha = commit SHA -> traceable to the exact commit (used for deploys)
-      #   image_num = run number -> human-readable, shows build order (1, 2, 3 ...)
+      #   image_test_sha = commit SHA -> traceable to the exact commit (used for deploys)
+      #   image_test_num = run number -> human-readable, shows build order (1, 2, 3 ...)
+      # The prod name is added later: the prod registry URL is known only after prod login.
       - name: Build docker image
         id: build
         run: |
-          IMAGE1=${{ steps.ecr.outputs.registry }}/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }}
-          IMAGE2=${{ steps.ecr.outputs.registry }}/${{ env.IMAGE_NAME }}-frontend:${{ github.run_number }}
-          docker build -f frontend/Dockerfile -t "$IMAGE1" -t "$IMAGE2" .
+          IMAGE_TEST_SHA=${{ steps.ecr_test.outputs.registry }}/${{ env.IMAGE_NAME_TEST }}-frontend:${{ github.sha }}
+          IMAGE_TEST_NUM=${{ steps.ecr_test.outputs.registry }}/${{ env.IMAGE_NAME_TEST }}-frontend:${{ github.run_number }}
+          docker build -f frontend/Dockerfile -t "$IMAGE_TEST_SHA" -t "$IMAGE_TEST_NUM" .
 
           # Step outputs: used by the scan and push steps
-          echo "image_sha=$IMAGE1" >> "$GITHUB_OUTPUT"
-          echo "image_num=$IMAGE2" >> "$GITHUB_OUTPUT"
+          echo "image_test_sha=$IMAGE_TEST_SHA" >> "$GITHUB_OUTPUT"
+          echo "image_test_num=$IMAGE_TEST_NUM" >> "$GITHUB_OUTPUT"
 
-      # Scan the local image for known vulnerabilities BEFORE it reaches ECR.
+      # Scan the local image for known vulnerabilities BEFORE it reaches any ECR.
       # Report: shows CRITICAL and HIGH findings, never fails (full picture in the log).
       # Pinned by commit SHA: tags of this action were hijacked in a 2026 supply-chain attack.
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
-          image-ref: ${{ steps.build.outputs.image_sha }}
+          image-ref: ${{ steps.build.outputs.image_test_sha }}
           format: table
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "0"
 
       # Security gate: stop the pipeline if the image has a fixable CRITICAL vulnerability.
-      # The image is not pushed to ECR and the deploy job does not run.
+      # The image is not pushed to any ECR and the deploy job does not run.
       - name: Block on critical vulnerabilities
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
-          image-ref: ${{ steps.build.outputs.image_sha }}
+          image-ref: ${{ steps.build.outputs.image_test_sha }}
           format: table
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
 
-      # Push both tags (ECR tags are immutable, so an existing tag can't be overwritten)
-      - name: Push docker image
+      # Push both tags to ECR test (tags are immutable, an existing tag can't be overwritten)
+      - name: Push docker image (test)
         run: |
-          echo "::group::Push image (sha)"
-          docker push "${{ steps.build.outputs.image_sha }}"
+          echo "::group::Push image to test (sha)"
+          docker push "${{ steps.build.outputs.image_test_sha }}"
           echo "::endgroup::"
-          echo "::group::Push image (number)"
-          docker push "${{ steps.build.outputs.image_num }}"
+          echo "::group::Push image to test (number)"
+          docker push "${{ steps.build.outputs.image_test_num }}"
           echo "::endgroup::"
 
-          # Summary on the run page
+      # ---------- PROD account (only after the security gate passed) ----------
+
+      # Authenticate to AWS prod account: this role can only push to ECR prod, not deploy
+      - name: Login to AWS (prod)
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_PROD_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Hide the prod account ID in all logs of this job
+      - name: Mask AWS account ID (prod)
+        run: |
+          AWS_ACCOUNT_ID_PROD=$(aws sts get-caller-identity --query Account --output text)
+          echo "::add-mask::$AWS_ACCOUNT_ID_PROD"
+
+      # Log in to ECR prod; the step id is used to read the registry URL
+      - name: Login to AWS ECR (prod)
+        id: ecr_prod
+        uses: aws-actions/amazon-ecr-login@v2.2.0
+
+      # Give the SAME local image a second name (prod registry) - no rebuild.
+      # Only the SHA tag goes to prod: the main workflow deploys by SHA.
+      - name: Push docker image (prod)
+        run: |
+          IMAGE_PROD_SHA=${{ steps.ecr_prod.outputs.registry }}/${{ env.IMAGE_NAME_PROD }}-frontend:${{ github.sha }}
+          docker tag "${{ steps.build.outputs.image_test_sha }}" "$IMAGE_PROD_SHA"
+
+          echo "::group::Push image to prod (sha)"
+          docker push "$IMAGE_PROD_SHA"
+          echo "::endgroup::"
+
+      # Summary on the run page
+      - name: Summary
+        run: |
           echo "### Frontend image pushed :rocket:" >> "$GITHUB_STEP_SUMMARY"
           echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Repository | ${{ env.IMAGE_NAME }}-frontend |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Repository (test) | ${{ env.IMAGE_NAME_TEST }}-frontend |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Repository (prod) | ${{ env.IMAGE_NAME_PROD }}-frontend |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Tag (SHA) | ${{ github.sha }} |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| Tag (number) | ${{ github.run_number }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Tag (number, test only) | ${{ github.run_number }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Branch | ${{ github.ref_name }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Triggered by | ${{ github.actor }} |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Trivy | report: CRITICAL, HIGH; gate: no fixable CRITICAL |" >> "$GITHUB_STEP_SUMMARY"
 
-  # This is job to deploy frontend Docker image to AWS test environment
+  # Deploy frontend image to AWS test environment
   deploy_frontend:
     needs: build_frontend
     runs-on: ubuntu-latest
@@ -128,11 +167,11 @@ jobs:
       - name: Get code
         uses: actions/checkout@v7
 
-      # Authenticate to AWS with OIDC: short-lived credentials, no stored access keys
-      - name: Login to AWS
+      # Authenticate to AWS test account with OIDC: short-lived credentials, no stored access keys
+      - name: Login to AWS (test)
         uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_TEST_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       # Fill ${AWS_ACCOUNT_ID} in the template and build the image URI.
@@ -147,7 +186,7 @@ jobs:
           envsubst < deploy/ecs/test/easyfilms-test-frontend.json > task-def-frontend.json
 
           # Same URI as in build job, but registry is built from account + region
-          IMAGE=${AWS_ACCOUNT_ID}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.IMAGE_NAME }}-frontend:${{ github.sha }}
+          IMAGE=${AWS_ACCOUNT_ID}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/${{ env.IMAGE_NAME_TEST }}-frontend:${{ github.sha }}
 
           # Step output: available later as steps.prep.outputs.image
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"

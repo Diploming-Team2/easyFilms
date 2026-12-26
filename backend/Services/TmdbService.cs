@@ -1,4 +1,5 @@
-﻿using backend.DTO.Converters;
+﻿using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using backend.DTOs;
 using backend.Models;
 
@@ -23,7 +24,6 @@ namespace backend.Services
         List<string> Tags,
         List<TmdbPersonResult> People
     );
-
     public class TmdbService
     {
         private const string PosterBaseUrl = "https://image.tmdb.org/t/p/w500";
@@ -38,22 +38,64 @@ namespace backend.Services
 
         public async Task<TmdbMovieResult?> FindMovieDetailsAsync(string title, int? year = null)
         {
-            var searchUrl = $"search/movie?query={Uri.EscapeDataString(title)}";
-            if (year.HasValue)
-                searchUrl += $"&year={year.Value}";
+            var (cleanTitle, extractedYear) = CleanTitleAndYear(title, year);
+            if (string.IsNullOrWhiteSpace(cleanTitle)) return null;
+
+            var searchUrl = $"search/movie?query={Uri.EscapeDataString(cleanTitle)}";
+            if (extractedYear.HasValue)
+                searchUrl += $"&year={extractedYear.Value}";
 
             var searchResult = await _httpClient.GetFromJsonAsync<TmdbSearchResponse>(searchUrl);
             var match = searchResult?.Results.FirstOrDefault();
+
+            //if nothing is found using the year, try without
+            if (match is null && extractedYear.HasValue)
+            {
+                searchResult = await _httpClient.GetFromJsonAsync<TmdbSearchResponse>(
+                    $"search/movie?query={Uri.EscapeDataString(cleanTitle)}"
+                );
+                match = searchResult?.Results.FirstOrDefault();
+            }
+
             if (match is null) return null;
 
+            // 1. main query in Ukrainian
             var details = await _httpClient.GetFromJsonAsync<TmdbMovieDetailsResponse>(
                 $"movie/{match.Id}?append_to_response=credits,keywords,release_dates&language=uk-UA"
             );
             if (details is null) return null;
 
+            // 2. if there is no Ukrainian description on TMDB, or if the title is not in the Latin or Cyrillic script, use the en-US version.
+            var finalTitle = details.Title;
+            var finalOverview = string.IsNullOrWhiteSpace(details.Overview) ? null : details.Overview;
+            var finalTagline = string.IsNullOrWhiteSpace(details.Tagline) ? null : details.Tagline;
+
+            var titleNeedsEnglish = !HasCyrillicOrLatin(finalTitle);
+
+            if (finalOverview is null || titleNeedsEnglish)
+            {
+                var enDetails = await _httpClient.GetFromJsonAsync<TmdbMovieDetailsResponse>(
+                    $"movie/{match.Id}?language=en-US"
+                );
+
+                if (enDetails is not null)
+                {
+                    if (finalOverview is null && !string.IsNullOrWhiteSpace(enDetails.Overview))
+                    {
+                        finalOverview = enDetails.Overview;
+                        finalTagline ??= string.IsNullOrWhiteSpace(enDetails.Tagline) ? null : enDetails.Tagline;
+                    }
+
+                    if (titleNeedsEnglish && !string.IsNullOrWhiteSpace(enDetails.Title))
+                    {
+                        finalTitle = enDetails.Title;
+                    }
+                }
+            }
+
             var people = new List<TmdbPersonResult>();
 
-            // Головні актори (до 10)
+            //actors (up to 10)
             if (details.Credits?.Cast is not null)
             {
                 people.AddRange(details.Credits.Cast.Take(10).Select(c => new TmdbPersonResult(
@@ -64,7 +106,7 @@ namespace backend.Services
                 )));
             }
 
-            // Режисери та продюсери
+            //directors and producers
             if (details.Credits?.Crew is not null)
             {
                 var directorsAndProducers = details.Credits.Crew
@@ -79,7 +121,7 @@ namespace backend.Services
                 people.AddRange(directorsAndProducers);
             }
 
-            // Сценаристи в рядок Screenplay
+            //Screenplay (scenario)
             var writers = details.Credits?.Crew
                 .Where(c => c.Job is "Screenplay" or "Writer")
                 .Select(c => c.Name)
@@ -87,31 +129,49 @@ namespace backend.Services
                 .ToList();
             var screenplay = writers is { Count: > 0 } ? string.Join(", ", writers) : null;
 
-            // Віковий рейтинг (пріоритет UA, потім US)
-            var ageRating = ExtractAgeRating(details.ReleaseDates);
-
             DateOnly? releaseDate = DateOnly.TryParse(details.ReleaseDate, out var parsedDate)
                 ? parsedDate
                 : null;
 
             return new TmdbMovieResult(
                 TmdbId: details.Id,
-                Title: details.Title,
+                Title: finalTitle,
                 OriginalTitle: details.OriginalTitle,
-                Tagline: string.IsNullOrWhiteSpace(details.Tagline) ? null : details.Tagline,
-                Overview: string.IsNullOrWhiteSpace(details.Overview) ? null : details.Overview,
+                Tagline: finalTagline,
+                Overview: finalOverview,
                 DurationInSeconds: details.Runtime is > 0 ? details.Runtime.Value * 60 : null,
                 ReleaseDate: releaseDate,
                 PosterUrl: details.PosterPath is not null ? $"{PosterBaseUrl}{details.PosterPath}" : null,
                 BackdropUrl: details.BackdropPath is not null ? $"{BackdropBaseUrl}{details.BackdropPath}" : null,
                 Screenplay: screenplay,
-                AgeRating: ageRating,
+                AgeRating: ExtractAgeRating(details.ReleaseDates),
                 Countries: details.ProductionCountries.Select(c => c.Name).ToList(),
                 Genres: details.Genres.Select(g => g.Name).ToList(),
                 Tags: details.Keywords?.Keywords.Select(k => k.Name).Take(10).ToList() ?? [],
                 People: people
             );
         }
+
+        private static (string CleanTitle, int? Year) CleanTitleAndYear(string title, int? year)
+        {
+            if (!year.HasValue)
+            {
+                var yearMatch = Regex.Match(title, @"\b(19|20)\d{2}\b");
+                if (yearMatch.Success && int.TryParse(yearMatch.Value, out var parsed))
+                    year = parsed;
+            }
+
+            var clean = Regex.Replace(title, @"\[.*?\]", ""); //removes [Colorized, 4K, 60FPS]
+            clean = Regex.Replace(clean, @"\(\s*\d{4}\s*\).*$", "");
+            clean = Regex.Replace(clean, @"\b(19|20)\d{2}\b.*$", "");
+            clean = Regex.Replace(clean, @",?\s*(Turkish|Full|Complete)\s+Movie.*$", "", RegexOptions.IgnoreCase);
+            clean = Regex.Replace(clean, @"\s+", " ").Trim(' ', '-', ':', ',');
+
+            return (clean, year);
+        }
+
+        private static bool HasCyrillicOrLatin(string text) =>
+            Regex.IsMatch(text, @"[A-Za-zА-Яа-яІіЇїЄєҐґ]");
 
         private static string? ExtractAgeRating(TmdbReleaseDatesWrapper? wrapper)
         {

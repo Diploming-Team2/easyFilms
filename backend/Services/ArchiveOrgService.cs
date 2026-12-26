@@ -1,6 +1,8 @@
 ﻿using backend.DTO.Converters;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace backend.Services
 {
@@ -67,11 +69,17 @@ namespace backend.Services
             );
         }
 
-        private static string ExtractDescription(JsonElement? element) => element switch
+        private static string ExtractDescription(JsonElement? element)
         {
-            { ValueKind: JsonValueKind.String } el => el.GetString() ?? string.Empty,
-            { ValueKind: JsonValueKind.Array } el => string.Join("\n", el.EnumerateArray().Select(x => x.GetString())),
-            _ => string.Empty
-        };
+            var raw = element switch
+            {
+                { ValueKind: JsonValueKind.String } el => el.GetString() ?? string.Empty,
+                { ValueKind: JsonValueKind.Array } el => string.Join("\n", el.EnumerateArray().Select(x => x.GetString())),
+                _ => string.Empty
+            };
+
+            var noHtml = Regex.Replace(raw, "<.*?>", " ");
+            return Regex.Replace(WebUtility.HtmlDecode(noHtml), @"\s+", " ").Trim();
+        }
     }
 }

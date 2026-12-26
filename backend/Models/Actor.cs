@@ -20,7 +20,7 @@ namespace backend.Models
         public double? Rating { get; set; }
         public string? Nationality { get; set; }
         public string? ActorImageUrl { get; set; }
-
+        public string? ExternalId { get; set; } // "tmdb:12345"
         public DateOnly? StartOfCareer { get; set; }
         public DateOnly? EndOfCareer { get; set; }
         public DateOnly? BirthDate { get; set; }

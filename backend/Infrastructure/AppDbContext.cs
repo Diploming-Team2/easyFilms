@@ -126,6 +126,16 @@ namespace backend.Infrastructure
 
             modelBuilder.Entity<UserActorSubscription>()
                 .HasKey(s => new { s.UserId, s.ActorId });
+
+            modelBuilder.Entity<MediaItem>()
+                .HasIndex(m => m.ExternalId)
+                .IsUnique()
+                .HasFilter("\"ExternalId\" IS NOT NULL");
+
+            modelBuilder.Entity<Actor>()
+                .HasIndex(a => a.ExternalId)
+                .IsUnique()
+                .HasFilter("\"ExternalId\" IS NOT NULL");
         }
     }
 }

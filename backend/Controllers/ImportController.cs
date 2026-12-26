@@ -1,21 +1,39 @@
 ﻿using backend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-[ApiController]
-[Route("api/[controller]")]
-public class ImportController : ControllerBase
+namespace backend.Controllers
 {
-    private readonly MovieImportService _importService;
-
-    public ImportController(MovieImportService importService)
+    [ApiController]
+    [Route("api/[controller]")]
+    [Authorize(Roles = "Admin")]
+    public class ImportController : ControllerBase
     {
-        _importService = importService;
-    }
+        private readonly MovieImportService _importService;
 
-    //[HttpPost("movies")]
-    //public async Task<IActionResult> ImportMovies([FromQuery] int count = 20)
-    //{
-    //    var addedCount = await _importService.ImportFromArchiveAsync(count);
-    //    return Ok(new { message = $"Імпортовано {addedCount} фільмів." });
-    //}
+        public ImportController(MovieImportService importService)
+        {
+            _importService = importService;
+        }
+
+        [HttpPost("movies")]
+        public async Task<IActionResult> ImportMovies(
+            [FromQuery] int count = 20,
+            [FromQuery] int page = 1)
+        {
+            if (count is < 1 or > 50)
+                return BadRequest("The count parameter must be between 1 and 50.");
+
+            if (page < 1)
+                return BadRequest("The page parameter must be at least 1.");
+
+            var summary = await _importService.ImportMoviesAsync(count, page);
+
+            return Ok(new
+            {
+                message = $"Imported {summary.Added} films (skipped: {summary.Skipped}, failed: {summary.Failed}).",
+                summary
+            });
+        }
+    }
 }

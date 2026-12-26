@@ -5,6 +5,7 @@
         Guid ActorId,
         string Name,
         string? ActorImageUrl,
+        List<string> Roles,
         DateTime SubscribedAt
     );
 }

@@ -30,17 +30,29 @@ namespace backend.Controllers
                 return Unauthorized();
             }
 
-            var subscriptions = await _context.UserActorSubscriptions
+            var rawSubscriptions = await _context.UserActorSubscriptions
                 .Where(s => s.UserId == userId.Value)
                 .OrderByDescending(s => s.SubscribedAt)
-                .Select(s => new ActorSubscriptionDto
-                (
+                .Select(s => new
+                {
                     s.ActorId,
                     s.Actor.Name,
                     s.Actor.ActorImageUrl,
+                    s.Actor.Roles,
+                    s.SubscribedAt
+                })
+                .ToListAsync();
+
+            var subscriptions = rawSubscriptions
+                .Select(s => new ActorSubscriptionDto
+                (
+                    s.ActorId,
+                    s.Name,
+                    s.ActorImageUrl,
+                    s.Roles.Select(r => r.ToString()).ToList(),
                     s.SubscribedAt
                 ))
-                .ToListAsync();
+                .ToList();
 
             return Ok(subscriptions);
         }

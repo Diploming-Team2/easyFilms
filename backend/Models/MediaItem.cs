@@ -23,6 +23,8 @@
         public string? OriginalTitle { get; set; }
         public string? Screenplay { get; set; } //scenario
         public string? AgeRating { get; set; }
+        public string? ExternalId { get; set; } //archive.org
+        public bool IsVerified { get; set; } = false;
         public List<string> Countries { get; set; } = new();
         public List<string> Tags { get; set; } = new();
         public ICollection<Review> Reviews { get; set; } = new List<Review>();

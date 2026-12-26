@@ -157,7 +157,7 @@ function ProfileOverviewTab() {
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             {favoriteActors.map((actor) => (
-              <Link key={actor.id} to={`/actors/${actor.id}`} className="group block">
+              <Link key={actor.actorId} to={`/actors/${actor.actorId}`} className="group block">
                 <div className="overflow-hidden border border-line bg-surface rounded-full h-35 w-35 flex shrink-0 items-center justify-center">
                   {actor.actorImageUrl && (
                     <img

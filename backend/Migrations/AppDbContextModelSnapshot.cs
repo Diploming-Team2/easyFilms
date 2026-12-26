@@ -208,11 +208,17 @@ namespace backend.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ActorImageUrl")
+                        .HasColumnType("text");
+
                     b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("date");
 
                     b.Property<DateOnly?>("EndOfCareer")
                         .HasColumnType("date");
+
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("text");
 
                     b.Property<string>("FullBio")
                         .HasColumnType("text");
@@ -223,9 +229,6 @@ namespace backend.Migrations
                         .HasColumnType("character varying(300)");
 
                     b.Property<string>("Nationality")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ProfileImageUrl")
                         .HasColumnType("text");
 
                     b.Property<double?>("Rating")
@@ -244,6 +247,10 @@ namespace backend.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ExternalId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" IS NOT NULL");
+
                     b.ToTable("Actors");
                 });
 
@@ -261,6 +268,9 @@ namespace backend.Migrations
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
+                        .HasColumnType("text");
+
+                    b.Property<string>("DisplayName")
                         .HasColumnType("text");
 
                     b.Property<string>("Email")
@@ -405,11 +415,17 @@ namespace backend.Migrations
                     b.Property<int>("DurationInSeconds")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ExternalId")
+                        .HasColumnType("text");
+
                     b.Property<string>("FullDescription")
                         .HasColumnType("text");
 
                     b.Property<string>("HlsPlaylistUrl")
                         .HasColumnType("text");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("OriginalTitle")
                         .HasColumnType("text");
@@ -439,6 +455,10 @@ namespace backend.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ExternalId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" IS NOT NULL");
 
                     b.ToTable("MediaItems");
                 });

@@ -18,7 +18,7 @@ namespace backend
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -124,8 +124,17 @@ namespace backend
             });
 
             builder.Services.AddScoped<MovieImportService>();
-
+            
             var app = builder.Build();
+
+            //creates migration on startup, comment when unused
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                await dbContext.Database.MigrateAsync();
+            }
+
+            await DbSeeder.SeedAdminAsync(app.Services, app.Configuration);
 
             app.UseForwardedHeaders();
 
@@ -144,7 +153,7 @@ namespace backend
 
             app.MapControllers();
 
-            app.Run();
+            await app.RunAsync();
         }
     }
 }

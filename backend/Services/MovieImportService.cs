@@ -40,9 +40,10 @@ namespace backend.Services
             string? collection = "feature_films",
             string? topic = null,
             MediaItem.MediaType defaultType = MediaItem.MediaType.Movie,
-            bool requireTmdb = false)
+            bool requireTmdb = false,
+            ArchiveSortBy sortBy = ArchiveSortBy.Downloads)
         {
-            var docs = await _archiveService.SearchByCollectionAsync(collection, topic, count, page);
+            var docs = await _archiveService.SearchByCollectionAsync(collection, topic, count, page, sortBy);
             int added = 0, skipped = 0, failed = 0;
 
             foreach (var doc in docs)
@@ -133,7 +134,7 @@ namespace backend.Services
                 tmdb = await _tmdbService.FindMovieDetailsAsync(archiveMovie.Title, archiveMovie.ReleaseYear);
             }
 
-            // if tmdb not present then movie is not verified for safety reasons
+            //if tmdb not present then movie is not verified for safety reasons
             var isVerified = markAsVerified && tmdb is not null;
             var mediaItem = await SaveMediaItemAsync(archiveMovie, tmdb, isVerified);
 
@@ -293,7 +294,7 @@ namespace backend.Services
             return clean.Length <= maxLength ? clean : clean[..(maxLength - 3)] + "...";
         }
 
-        // allows the input of URL and name
+        //allows the input of URL and name
         private static string NormalizeArchiveIdentifier(string input)
         {
             var trimmed = input.Trim().TrimEnd('/');

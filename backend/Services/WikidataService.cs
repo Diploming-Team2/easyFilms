@@ -301,7 +301,7 @@ namespace backend.Services
             if (!int.TryParse(match.Groups[3].Value, out var day))
                 day = 1;
 
-            // Wikidata sometimes encodes unknown month/day as "00" (e.g. "1979-00-00T00:00:00Z")
+            //wikidata sometimes encodes unknown month/day as "00" (e.g. "1979-00-00T00:00:00Z")
             month = Math.Clamp(month, 1, 12);
             var maxDay = DateTime.DaysInMonth(year, month);
             day = Math.Clamp(day, 1, maxDay);

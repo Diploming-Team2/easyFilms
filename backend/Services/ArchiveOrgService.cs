@@ -7,6 +7,12 @@ using System.Text.RegularExpressions;
 
 namespace backend.Services
 {
+    public enum ArchiveSortBy
+    {
+        Downloads,
+        Date
+    }
+
     public record ArchiveMovieResult(
         string Identifier,
         string Title,
@@ -28,14 +34,18 @@ namespace backend.Services
             _logger = logger;
         }
 
-        public Task<List<ArchiveMovieDoc>> SearchFeatureFilmsAsync(int count = 20, int page = 1) =>
-            SearchByCollectionAsync("feature_films", topic: null, count: count, page: page);
+        public Task<List<ArchiveMovieDoc>> SearchFeatureFilmsAsync(
+            int count = 20,
+            int page = 1,
+            ArchiveSortBy sortBy = ArchiveSortBy.Downloads) =>
+            SearchByCollectionAsync("feature_films", topic: null, count: count, page: page, sortBy: sortBy);
 
         public async Task<List<ArchiveMovieDoc>> SearchByCollectionAsync(
             string? collection = "feature_films",
             string? topic = null,
             int count = 20,
-            int page = 1)
+            int page = 1,
+            ArchiveSortBy sortBy = ArchiveSortBy.Downloads)
         {
             var queryParts = new List<string> { "mediatype:(movies)" };
 
@@ -45,8 +55,14 @@ namespace backend.Services
             if (!string.IsNullOrWhiteSpace(topic))
                 queryParts.Add($"subject:(\"{topic.Trim()}\")");
 
+            var sortQuery = sortBy switch
+            {
+                ArchiveSortBy.Date => "sort[]=date+desc&sort[]=downloads+desc",
+                _ => "sort[]=downloads+desc"
+            };
+
             var q = Uri.EscapeDataString(string.Join(" AND ", queryParts));
-            var url = $"advancedsearch.php?q={q}&fl[]=identifier,title,year,description&sort[]=downloads+desc&rows={count}&page={page}&output=json";
+            var url = $"advancedsearch.php?q={q}&fl[]=identifier,title,year,description&{sortQuery}&rows={count}&page={page}&output=json";
 
             try
             {

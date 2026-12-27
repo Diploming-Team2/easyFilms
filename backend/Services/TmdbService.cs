@@ -303,7 +303,7 @@ namespace backend.Services
 
             if (string.IsNullOrWhiteSpace(lastSegment)) return null;
 
-            // Remove optional trailing parenthetical notes, e.g. "USA [now ...]" or "England, UK"
+            //remove optional trailing parenthetical notes, e.g. "USA [now ...]" or "England, UK"
             var cleaned = Regex.Replace(lastSegment, @"\s*[\[\(].*?[\]\)]", "").Trim(' ', '.', ';');
             if (string.IsNullOrWhiteSpace(cleaned)) return null;
 

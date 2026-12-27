@@ -78,7 +78,7 @@ namespace backend.Services
                     return new ActorBatchEnrichSummary(0, 0, 0, 0, remainingEmpty);
                 }
 
-                // 1. Parse TMDB IDs and fetch TMDB person details with bounded concurrency
+                // 1. parse TMDB IDs and fetch TMDB person details with bounded concurrency
                 var tmdbResults = new ConcurrentDictionary<Guid, TmdbPersonDetailsResult?>();
                 var transientFailures = new ConcurrentDictionary<Guid, byte>();
                 var actorTmdbIds = new Dictionary<Guid, int>();
@@ -121,7 +121,7 @@ namespace backend.Services
                     await Task.WhenAll(tmdbTasks);
                 }
 
-                // 2. Single batched Wikidata SPARQL lookup for all succeeded TMDB items
+                // 2. single batched Wikidata SPARQL lookup for all succeeded TMDB items
                 var wikidataIds = new List<string>();
                 var fallbackTmdbIds = new List<int>();
 
@@ -144,7 +144,7 @@ namespace backend.Services
                     .GroupBy(w => w.TmdbId!.Value)
                     .ToDictionary(g => g.Key, g => g.First());
 
-                // 3. Wikipedia REST summary fallback only when TMDB biography is empty
+                // 3. wikipedia REST summary fallback only when TMDB biography is empty
                 var wikiSummaries = new ConcurrentDictionary<Guid, WikipediaSummaryResult?>();
                 var wikiTargets = new List<(Guid ActorId, string Title)>();
 
@@ -182,7 +182,7 @@ namespace backend.Services
                     await Task.WhenAll(wikiTasks);
                 }
 
-                // 4. Apply merged data to tracked entities and persist
+                // 4. apply merged data to tracked entities and persist
                 var updated = 0;
                 var failed = transientFailures.Count;
                 var forceOverwrite = !onlyMissing;
@@ -347,10 +347,6 @@ namespace backend.Services
             }
         }
 
-        /// <summary>
-        /// Best-effort lazy enrichment triggered on GET /api/Actors/{id}.
-        /// Never throws on external API failures or timeouts so the actor page always loads.
-        /// </summary>
         public async Task TryEnsureEnrichedAsync(Guid actorId, CancellationToken ct = default)
         {
             var probe = await _context.Actors
@@ -487,7 +483,7 @@ namespace backend.Services
                 if (normalized.Length <= ShortBioMaxLength)
                     return normalized;
 
-                // Try to end cleanly on a sentence boundary within ShortBioMaxLength
+                //try to end cleanly on a sentence boundary within ShortBioMaxLength
                 var slice = normalized[..ShortBioMaxLength];
                 var lastSentenceEnd = Math.Max(
                     slice.LastIndexOf(". ", StringComparison.Ordinal),
@@ -500,7 +496,7 @@ namespace backend.Services
                 if (lastSentenceEnd >= 80)
                     return slice[..(lastSentenceEnd + 1)].Trim();
 
-                // Otherwise cut on the last word boundary
+                //otherwise cut on the last word boundary
                 var cutLimit = ShortBioMaxLength - 3;
                 var lastSpace = normalized.LastIndexOf(' ', cutLimit);
                 var cutIndex = lastSpace >= 80 ? lastSpace : cutLimit;

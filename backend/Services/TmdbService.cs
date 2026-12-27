@@ -1,12 +1,26 @@
-﻿using System.Net.Http.Json;
-using System.Text.RegularExpressions;
-using backend.DTOs;
+﻿using backend.DTOs;
 using backend.Models;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 
 namespace backend.Services
 {
     public record TmdbPersonResult(int TmdbId, string Name, string? ImageUrl, ActorRole Role);
     public record TmdbGenreResult(string Name, string Slug);
+
+    public record TmdbPersonDetailsResult(
+        int TmdbId,
+        string Name,
+        string? Biography,
+        DateOnly? BirthDate,
+        DateOnly? DeathDate,
+        string? PlaceOfBirth,
+        string? CountryOfBirth,
+        string? ProfileUrl,
+        string? WikidataId,
+        DateOnly? EarliestCreditDate
+    );
 
     public record TmdbMovieResult(
         int TmdbId,
@@ -193,19 +207,155 @@ namespace backend.Services
             );
         }
 
-        private static (string CleanTitle, int? Year) CleanTitleAndYear(string title, int? year)
+        public async Task<int?> FindPersonIdByNameAsync(string name, CancellationToken ct = default)
         {
-            if (!year.HasValue)
+            if (string.IsNullOrWhiteSpace(name)) return null;
+
+            var url = $"search/person?query={Uri.EscapeDataString(name.Trim())}&language=en-US";
+            var searchResult = await _httpClient.GetFromJsonAsync<TmdbPersonSearchResponse>(url, ct);
+            var exactMatch = searchResult?.Results.FirstOrDefault(r =>
+                r.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            return exactMatch?.Id ?? searchResult?.Results.FirstOrDefault()?.Id;
+        }
+
+        public async Task<TmdbPersonDetailsResult?> GetPersonDetailsByIdAsync(int tmdbId, CancellationToken ct = default)
+        {
+            using var response = await _httpClient.GetAsync(
+                $"person/{tmdbId}?append_to_response=external_ids,combined_credits&language=en-US",
+                ct
+            );
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return null;
+
+            response.EnsureSuccessStatusCode();
+
+            var details = await response.Content.ReadFromJsonAsync<TmdbPersonDetailsResponse>(ct);
+            if (details is null) return null;
+
+            var bio = string.IsNullOrWhiteSpace(details.Biography) ? null : details.Biography.Trim();
+            var wikidataId = !string.IsNullOrWhiteSpace(details.ExternalIds?.WikidataId)
+                && Regex.IsMatch(details.ExternalIds.WikidataId.Trim(), @"^Q\d+$")
+                ? details.ExternalIds.WikidataId.Trim()
+                : null;
+
+            return new TmdbPersonDetailsResult(
+                TmdbId: details.Id,
+                Name: details.Name,
+                Biography: bio,
+                BirthDate: ParseTmdbDate(details.Birthday),
+                DeathDate: ParseTmdbDate(details.Deathday),
+                PlaceOfBirth: string.IsNullOrWhiteSpace(details.PlaceOfBirth) ? null : details.PlaceOfBirth.Trim(),
+                CountryOfBirth: ExtractCountryFromPlaceOfBirth(details.PlaceOfBirth),
+                ProfileUrl: details.ProfilePath is not null ? $"{PosterBaseUrl}{details.ProfilePath}" : null,
+                WikidataId: wikidataId,
+                EarliestCreditDate: ExtractEarliestCreditDate(details.CombinedCredits)
+            );
+        }
+
+        private static DateOnly? ParseTmdbDate(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+            if (!DateOnly.TryParse(raw, out var parsed)) return null;
+            return parsed.Year is >= 1800 and <= 2100 ? parsed : null;
+        }
+
+        private static DateOnly? ExtractEarliestCreditDate(TmdbCombinedCreditsDto? credits)
+        {
+            if (credits is null) return null;
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+            static bool IsSelfAppearance(TmdbCreditEntryDto c) =>
+                !string.IsNullOrWhiteSpace(c.Character) &&
+                (c.Character.Equals("Self", StringComparison.OrdinalIgnoreCase) ||
+                 c.Character.StartsWith("Self ", StringComparison.OrdinalIgnoreCase) ||
+                 c.Character.StartsWith("Self-", StringComparison.OrdinalIgnoreCase) ||
+                 c.Character.Contains("(archive footage)", StringComparison.OrdinalIgnoreCase));
+
+            IEnumerable<DateOnly> ExtractDates(IEnumerable<TmdbCreditEntryDto> entries)
             {
-                var yearMatch = Regex.Match(title, @"\b(19|20)\d{2}\b");
-                if (yearMatch.Success && int.TryParse(yearMatch.Value, out var parsed))
-                    year = parsed;
+                foreach (var entry in entries)
+                {
+                    var date = ParseTmdbDate(entry.ReleaseDate) ?? ParseTmdbDate(entry.FirstAirDate);
+                    if (date.HasValue && date.Value.Year >= 1888 && date.Value <= today)
+                        yield return date.Value;
+                }
             }
 
-            var clean = Regex.Replace(title, @"\[.*?\]", ""); //removes [Colorized, 4K, 60FPS]
-            clean = Regex.Replace(clean, @"\(\s*\d{4}\s*\).*$", "");
-            clean = Regex.Replace(clean, @"\b(19|20)\d{2}\b.*$", "");
-            clean = Regex.Replace(clean, @",?\s*(Turkish|Full|Complete)\s+Movie.*$", "", RegexOptions.IgnoreCase);
+            var nonSelfCast = credits.Cast.Where(c => !IsSelfAppearance(c));
+            var preferredDates = ExtractDates(nonSelfCast).Concat(ExtractDates(credits.Crew)).ToList();
+            if (preferredDates.Count > 0)
+                return preferredDates.Min();
+
+            var allDates = ExtractDates(credits.Cast).ToList();
+            return allDates.Count > 0 ? allDates.Min() : null;
+        }
+
+        private static string? ExtractCountryFromPlaceOfBirth(string? placeOfBirth)
+        {
+            if (string.IsNullOrWhiteSpace(placeOfBirth)) return null;
+
+            var lastSegment = placeOfBirth
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .LastOrDefault();
+
+            if (string.IsNullOrWhiteSpace(lastSegment)) return null;
+
+            // Remove optional trailing parenthetical notes, e.g. "USA [now ...]" or "England, UK"
+            var cleaned = Regex.Replace(lastSegment, @"\s*[\[\(].*?[\]\)]", "").Trim(' ', '.', ';');
+            if (string.IsNullOrWhiteSpace(cleaned)) return null;
+
+            return cleaned.ToUpperInvariant() switch
+            {
+                "USA" or "U.S." or "U.S.A." or "US" or "UNITED STATES OF AMERICA" => "United States",
+                "UK" or "U.K." or "ENGLAND" or "SCOTLAND" or "WALES" or "NORTHERN IRELAND" or "GREAT BRITAIN" => "United Kingdom",
+                "USSR" or "SOVIET UNION" => "Soviet Union",
+                _ => cleaned
+            };
+        }
+
+        private static (string CleanTitle, int? Year) CleanTitleAndYear(string title, int? year)
+        {
+            var clean = WebUtility.HtmlDecode(title).Trim();
+
+            var startYearMatch = Regex.Match(clean, @"^\s*((?:18|19|20)\d{2})\s*(?:[-–—:]|\s)\s*(.+)$");
+            if (startYearMatch.Success)
+            {
+                if (!year.HasValue && int.TryParse(startYearMatch.Groups[1].Value, out var parsedStartYear))
+                    year = parsedStartYear;
+
+                clean = startYearMatch.Groups[2].Value.Trim();
+            }
+            else
+            {
+                if (!year.HasValue)
+                {
+                    var anyYearMatch = Regex.Match(clean, @"\b((?:18|19|20)\d{2})\b");
+                    if (anyYearMatch.Success && int.TryParse(anyYearMatch.Groups[1].Value, out var parsedYear))
+                        year = parsedYear;
+                }
+
+                clean = Regex.Replace(clean, @"\(\s*(?:18|19|20)\d{2}\s*\).*$", "");
+                clean = Regex.Replace(clean, @"(?<=\S\s)\b(?:18|19|20)\d{2}\b.*$", "");
+            }
+
+            clean = Regex.Replace(clean, @"\[.*?\]", " ");
+            clean = Regex.Replace(clean, @"\(.*?\)", " ");
+
+            if (clean.Contains(" - "))
+            {
+                var firstPart = clean.Split(" - ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(firstPart))
+                    clean = firstPart;
+            }
+
+            clean = Regex.Replace(clean, @"-(HD|Trailer|VOSE|VO|VE)\b.*$", "", RegexOptions.IgnoreCase);
+            clean = Regex.Replace(clean, @",?\s*(Turkish|Iranian|Full|Complete)\s+Movie.*$", "", RegexOptions.IgnoreCase);
+            clean = Regex.Replace(clean, @"_+", " ");
+            clean = Regex.Replace(clean, @"[""«»]", "");
             clean = Regex.Replace(clean, @"\s+", " ").Trim(' ', '-', ':', ',');
 
             return (clean, year);

@@ -223,6 +223,9 @@ namespace backend.Migrations
                     b.Property<string>("FullBio")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("LastEnrichedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)

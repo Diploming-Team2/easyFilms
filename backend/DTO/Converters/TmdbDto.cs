@@ -130,4 +130,85 @@ namespace backend.DTOs
         [JsonPropertyName("certification")]
         public string? Certification { get; set; }
     }
+
+    public class TmdbPersonSearchResponse
+    {
+        [JsonPropertyName("results")]
+        public List<TmdbPersonSearchItem> Results { get; set; } = [];
+    }
+
+    public class TmdbPersonSearchItem
+    {
+        [JsonPropertyName("id")]
+        public int Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class TmdbPersonDetailsResponse
+    {
+        [JsonPropertyName("id")]
+        public int Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; } = string.Empty;
+
+        [JsonPropertyName("biography")]
+        public string? Biography { get; set; }
+
+        [JsonPropertyName("birthday")]
+        public string? Birthday { get; set; }
+
+        [JsonPropertyName("deathday")]
+        public string? Deathday { get; set; }
+
+        [JsonPropertyName("place_of_birth")]
+        public string? PlaceOfBirth { get; set; }
+
+        [JsonPropertyName("profile_path")]
+        public string? ProfilePath { get; set; }
+
+        [JsonPropertyName("known_for_department")]
+        public string? KnownForDepartment { get; set; }
+
+        [JsonPropertyName("external_ids")]
+        public TmdbPersonExternalIdsDto? ExternalIds { get; set; }
+
+        [JsonPropertyName("combined_credits")]
+        public TmdbCombinedCreditsDto? CombinedCredits { get; set; }
+    }
+
+    public class TmdbPersonExternalIdsDto
+    {
+        [JsonPropertyName("wikidata_id")]
+        public string? WikidataId { get; set; }
+
+        [JsonPropertyName("imdb_id")]
+        public string? ImdbId { get; set; }
+    }
+
+    public class TmdbCombinedCreditsDto
+    {
+        [JsonPropertyName("cast")]
+        public List<TmdbCreditEntryDto> Cast { get; set; } = [];
+
+        [JsonPropertyName("crew")]
+        public List<TmdbCreditEntryDto> Crew { get; set; } = [];
+    }
+
+    public class TmdbCreditEntryDto
+    {
+        [JsonPropertyName("release_date")]
+        public string? ReleaseDate { get; set; }
+
+        [JsonPropertyName("first_air_date")]
+        public string? FirstAirDate { get; set; }
+
+        [JsonPropertyName("character")]
+        public string? Character { get; set; }
+
+        [JsonPropertyName("job")]
+        public string? Job { get; set; }
+    }
 }

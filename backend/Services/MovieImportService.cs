@@ -1,8 +1,6 @@
 ﻿using backend.Infrastructure;
 using backend.Models;
 using Microsoft.EntityFrameworkCore;
-using System.Text;
-using System.Text.RegularExpressions;
 
 namespace backend.Services
 {
@@ -13,7 +11,8 @@ namespace backend.Services
         int StatusCode,
         string Message,
         Guid? MediaItemId = null,
-        string? Title = null
+        string? Title = null,
+        bool TmdbMatched = false
     );
 
     public class MovieImportService
@@ -35,9 +34,15 @@ namespace backend.Services
             _logger = logger;
         }
 
-        public async Task<ImportSummary> ImportMoviesAsync(int count = 20, int page = 1)
+        public async Task<ImportSummary> ImportMoviesAsync(
+            int count = 20,
+            int page = 1,
+            string? collection = "feature_films",
+            string? topic = null,
+            MediaItem.MediaType defaultType = MediaItem.MediaType.Movie,
+            bool requireTmdb = false)
         {
-            var docs = await _archiveService.SearchFeatureFilmsAsync(count, page);
+            var docs = await _archiveService.SearchByCollectionAsync(collection, topic, count, page);
             int added = 0, skipped = 0, failed = 0;
 
             foreach (var doc in docs)
@@ -76,8 +81,14 @@ namespace backend.Services
                         _logger.LogWarning(ex, "TMDB lookup failed for {Title}", archiveMovie.Title);
                     }
 
+                    if (requireTmdb && tmdb is null)
+                    {
+                        skipped++;
+                        continue;
+                    }
+
                     // 4. create and save MediaItem with genres & actors
-                    await SaveMediaItemAsync(archiveMovie, tmdb, isVerified: false);
+                    await SaveMediaItemAsync(archiveMovie, tmdb, isVerified: false, defaultType: defaultType);
                     added++;
                 }
                 catch (Exception ex)
@@ -131,14 +142,16 @@ namespace backend.Services
                 StatusCode: 201,
                 Message: $"The film '{mediaItem.Title}' has been successfully imported.",
                 MediaItemId: mediaItem.Id,
-                Title: mediaItem.Title
+                Title: mediaItem.Title,
+                TmdbMatched: tmdb is not null
             );
         }
 
         private async Task<MediaItem> SaveMediaItemAsync(
             ArchiveMovieResult archiveMovie,
             TmdbMovieResult? tmdb,
-            bool isVerified)
+            bool isVerified,
+            MediaItem.MediaType defaultType = MediaItem.MediaType.Movie)
         {
             var fullDesc = tmdb?.Overview ?? archiveMovie.Description;
             var shortDesc = tmdb?.Tagline ?? Truncate(fullDesc, 200);
@@ -153,7 +166,7 @@ namespace backend.Services
                 Id = Guid.NewGuid(),
                 ExternalId = archiveMovie.Identifier,
                 IsVerified = isVerified,
-                Type = MediaItem.MediaType.Movie,
+                Type = ResolveMediaType(tmdb, defaultType),
                 Title = tmdb?.Title ?? archiveMovie.Title,
                 OriginalTitle = tmdb?.OriginalTitle ?? archiveMovie.Title,
                 ShortDescription = shortDesc,
@@ -247,6 +260,30 @@ namespace backend.Services
 
             _context.Actors.Add(actor);
             return actor;
+        }
+
+        private static MediaItem.MediaType ResolveMediaType(
+            TmdbMovieResult? tmdb,
+            MediaItem.MediaType defaultType)
+        {
+            if (defaultType == MediaItem.MediaType.Anime)
+                return MediaItem.MediaType.Anime;
+
+            var isAnimation = tmdb?.Genres.Any(g => g.Slug == "animation") ?? false;
+
+            if (isAnimation || defaultType == MediaItem.MediaType.Cartoon)
+            {
+                var isJapan = tmdb?.Countries.Any(c =>
+                    c.Equals("Japan", StringComparison.OrdinalIgnoreCase)) ?? false;
+                var hasAnimeTag = tmdb?.Tags.Any(t =>
+                    t.Equals("anime", StringComparison.OrdinalIgnoreCase)) ?? false;
+
+                return (isJapan || hasAnimeTag)
+                    ? MediaItem.MediaType.Anime
+                    : MediaItem.MediaType.Cartoon;
+            }
+
+            return defaultType;
         }
 
         private static string Truncate(string? value, int maxLength)

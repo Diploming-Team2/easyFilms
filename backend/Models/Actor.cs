@@ -24,6 +24,7 @@ namespace backend.Models
         public DateOnly? StartOfCareer { get; set; }
         public DateOnly? EndOfCareer { get; set; }
         public DateOnly? BirthDate { get; set; }
+        public DateTime? LastEnrichedAt { get; set; }
         public List<ActorRole> Roles { get; set; } = new();
         public ICollection<UserActorSubscription> Subscribers { get; set; } = new List<UserActorSubscription>();
         public ICollection<MediaItem> MediaItems { get; set; } = new List<MediaItem>();

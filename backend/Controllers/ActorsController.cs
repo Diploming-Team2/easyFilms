@@ -2,6 +2,7 @@ using backend.DTO.Actor;
 using backend.DTO.Media;
 using backend.Infrastructure;
 using backend.Models;
+using backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,10 +14,14 @@ namespace backend.Controllers
     public class ActorsController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly ActorEnrichmentService _actorEnrichmentService;
 
-        public ActorsController(AppDbContext context)
+        public ActorsController(
+            AppDbContext context,
+            ActorEnrichmentService actorEnrichmentService)
         {
             _context = context;
+            _actorEnrichmentService = actorEnrichmentService;
         }
 
         // GET: api/Actors
@@ -39,8 +44,10 @@ namespace backend.Controllers
 
         // GET: api/Actors/5
         [HttpGet("{id}")]
-        public async Task<ActionResult<ActorDetailsDto>> GetActorDetails(Guid id)
+        public async Task<ActionResult<ActorDetailsDto>> GetActorDetails(Guid id, CancellationToken ct)
         {
+            await _actorEnrichmentService.TryEnsureEnrichedAsync(id, ct);
+
             var actor = await _context.Actors
                 .Where(a => a.Id == id)
                 .Select(a => new ActorDetailsDto
@@ -58,7 +65,7 @@ namespace backend.Controllers
                     a.Roles,
                     a.MediaItems.Select(m => new MediaDto(m.Id, m.Title)).ToList()
                 ))
-                .FirstOrDefaultAsync();
+                .FirstOrDefaultAsync(ct);
 
             if (actor == null)
             {

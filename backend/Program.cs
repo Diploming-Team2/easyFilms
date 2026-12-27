@@ -123,7 +123,14 @@ namespace backend
                     new AuthenticationHeaderValue("Bearer", builder.Configuration["Tmdb:ReadAccessToken"]);
             });
 
+            builder.Services.AddHttpClient<WikidataService>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("easyFilms/1.0 (https://github.com/easyFilms; academic-project)");
+            });
+
             builder.Services.AddScoped<MovieImportService>();
+            builder.Services.AddScoped<ActorEnrichmentService>();
             
             var app = builder.Build();
 

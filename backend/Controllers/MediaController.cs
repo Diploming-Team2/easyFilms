@@ -166,7 +166,8 @@ namespace backend.Controllers
                     m.Tags,
                     m.Ratings.Any(r => r.Score != null) ? (double?)Math.Round(m.Ratings.Average(r => r.Score)!.Value, 1) : null,
                     m.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
-                    m.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList()
+                    m.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList(),
+                    m.Seasons.Any()
                 ))
                 .FirstOrDefaultAsync();
 
@@ -197,6 +198,24 @@ namespace backend.Controllers
             if (mediaItem == null)
             {
                 return NotFound();
+            }
+
+            var hasSeasons = await _context.Seasons.AnyAsync(s => s.MediaItemId == id);
+            if (hasSeasons)
+            {
+                if (!string.IsNullOrEmpty(updateMediaDto.HlsPlaylistUrl))
+                {
+                    return BadRequest("Cannot set a direct video URL on a media item that already has seasons.");
+                }
+
+                var allowsSeasons = mediaType is MediaItem.MediaType.Series
+                    or MediaItem.MediaType.Cartoon
+                    or MediaItem.MediaType.Anime;
+
+                if (!allowsSeasons)
+                {
+                    return BadRequest("Cannot change type to a non-episodic media type while seasons exist.");
+                }
             }
 
             var genres = await _context.Genres
@@ -289,7 +308,8 @@ namespace backend.Controllers
                 mediaItem.Tags,
                 null,
                 mediaItem.Genres.Select(g => new GenreDto(g.Id, g.Name, g.Slug)).ToList(),
-                mediaItem.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList()
+                mediaItem.Actors.Select(a => new ActorDto(a.Id, a.Name)).ToList(),
+                false
             );
 
             return CreatedAtAction(nameof(GetMediaDetails), new { id = mediaItem.Id }, resultDto);

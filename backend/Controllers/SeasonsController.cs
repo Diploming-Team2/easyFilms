@@ -85,9 +85,18 @@ namespace backend.Controllers
                 return BadRequest($"MediaItem with ID '{dto.MediaItemId}' does not exist.");
             }
 
-            if (mediaItem.Type != MediaItem.MediaType.Series)
+            var allowsSeasons = mediaItem.Type is MediaItem.MediaType.Series
+                or MediaItem.MediaType.Cartoon
+                or MediaItem.MediaType.Anime;
+
+            if (!allowsSeasons)
             {
-                return BadRequest("Seasons can only be added to a Series.");
+                return BadRequest("Seasons can only be added to Series, Cartoon, or Anime.");
+            }
+
+            if (!string.IsNullOrEmpty(mediaItem.HlsPlaylistUrl))
+            {
+                return BadRequest("Cannot add seasons to a media item that already has a direct video URL.");
             }
 
             var seasonExists = await _context.Seasons.AnyAsync(s =>

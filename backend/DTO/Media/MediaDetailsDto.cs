@@ -21,6 +21,7 @@ namespace backend.DTO.Media
         List<string> Tags,
         double? Score,
         List<GenreDto> Genres,
-        List<ActorDto> Actors
+        List<ActorDto> Actors,
+        bool HasSeasons
     );
 }

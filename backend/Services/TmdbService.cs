@@ -6,6 +6,7 @@ using backend.Models;
 namespace backend.Services
 {
     public record TmdbPersonResult(int TmdbId, string Name, string? ImageUrl, ActorRole Role);
+    public record TmdbGenreResult(string Name, string Slug);
 
     public record TmdbMovieResult(
         int TmdbId,
@@ -20,7 +21,7 @@ namespace backend.Services
         string? Screenplay,
         string? AgeRating,
         List<string> Countries,
-        List<string> Genres,
+        List<TmdbGenreResult> Genres,
         List<string> Tags,
         List<TmdbPersonResult> People
     );
@@ -36,6 +37,42 @@ namespace backend.Services
             _httpClient = httpClient;
         }
 
+        private static readonly Dictionary<int, (string Slug, string EnName)> TmdbGenreMap = new()
+        {
+            [28] = ("action", "Action"),
+            [12] = ("adventure", "Adventure"),
+            [16] = ("animation", "Animation"),
+            [35] = ("comedy", "Comedy"),
+            [80] = ("crime", "Crime"),
+            [99] = ("documentary", "Documentary"),
+            [18] = ("drama", "Drama"),
+            [10751] = ("family", "Family"),
+            [14] = ("fantasy", "Fantasy"),
+            [36] = ("history", "History"),
+            [27] = ("horror", "Horror"),
+            [10402] = ("music", "Music"),
+            [9648] = ("mystery", "Mystery"),
+            [10749] = ("romance", "Romance"),
+            [878] = ("science-fiction", "Science Fiction"),
+            [10770] = ("tv-movie", "TV Movie"),
+            [53] = ("thriller", "Thriller"),
+            [10752] = ("war", "War"),
+            [37] = ("western", "Western")
+        };
+
+        private static TmdbGenreResult MapGenre(TmdbGenreDto dto)
+        {
+            if (TmdbGenreMap.TryGetValue(dto.Id, out var mapped))
+                return new TmdbGenreResult(mapped.EnName, mapped.Slug);
+
+            //backup
+            var fallbackSlug = Regex.Replace(dto.Name.Trim().ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
+            if (string.IsNullOrEmpty(fallbackSlug))
+                fallbackSlug = $"genre-{dto.Id}";
+
+            return new TmdbGenreResult(dto.Name.Trim(), fallbackSlug);
+        }
+
         public async Task<TmdbMovieResult?> FindMovieDetailsAsync(string title, int? year = null)
         {
             var (cleanTitle, extractedYear) = CleanTitleAndYear(title, year);
@@ -48,7 +85,6 @@ namespace backend.Services
             var searchResult = await _httpClient.GetFromJsonAsync<TmdbSearchResponse>(searchUrl);
             var match = searchResult?.Results.FirstOrDefault();
 
-            //if nothing is found using the year, try without
             if (match is null && extractedYear.HasValue)
             {
                 searchResult = await _httpClient.GetFromJsonAsync<TmdbSearchResponse>(
@@ -57,15 +93,23 @@ namespace backend.Services
                 match = searchResult?.Results.FirstOrDefault();
             }
 
-            if (match is null) return null;
+            return match is null ? null : await GetMovieDetailsByIdAsync(match.Id);
+        }
 
-            // 1. main query in Ukrainian
-            var details = await _httpClient.GetFromJsonAsync<TmdbMovieDetailsResponse>(
-                $"movie/{match.Id}?append_to_response=credits,keywords,release_dates&language=uk-UA"
+        public async Task<TmdbMovieResult?> GetMovieDetailsByIdAsync(int tmdbId)
+        {
+            using var response = await _httpClient.GetAsync(
+                $"movie/{tmdbId}?append_to_response=credits,keywords,release_dates&language=uk-UA"
             );
+
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return null;
+
+            response.EnsureSuccessStatusCode();
+
+            var details = await response.Content.ReadFromJsonAsync<TmdbMovieDetailsResponse>();
             if (details is null) return null;
 
-            // 2. if there is no Ukrainian description on TMDB, or if the title is not in the Latin or Cyrillic script, use the en-US version.
             var finalTitle = details.Title;
             var finalOverview = string.IsNullOrWhiteSpace(details.Overview) ? null : details.Overview;
             var finalTagline = string.IsNullOrWhiteSpace(details.Tagline) ? null : details.Tagline;
@@ -75,7 +119,7 @@ namespace backend.Services
             if (finalOverview is null || titleNeedsEnglish)
             {
                 var enDetails = await _httpClient.GetFromJsonAsync<TmdbMovieDetailsResponse>(
-                    $"movie/{match.Id}?language=en-US"
+                    $"movie/{tmdbId}?language=en-US"
                 );
 
                 if (enDetails is not null)
@@ -95,7 +139,6 @@ namespace backend.Services
 
             var people = new List<TmdbPersonResult>();
 
-            //actors (up to 10)
             if (details.Credits?.Cast is not null)
             {
                 people.AddRange(details.Credits.Cast.Take(10).Select(c => new TmdbPersonResult(
@@ -106,7 +149,6 @@ namespace backend.Services
                 )));
             }
 
-            //directors and producers
             if (details.Credits?.Crew is not null)
             {
                 var directorsAndProducers = details.Credits.Crew
@@ -121,7 +163,6 @@ namespace backend.Services
                 people.AddRange(directorsAndProducers);
             }
 
-            //Screenplay (scenario)
             var writers = details.Credits?.Crew
                 .Where(c => c.Job is "Screenplay" or "Writer")
                 .Select(c => c.Name)
@@ -146,7 +187,7 @@ namespace backend.Services
                 Screenplay: screenplay,
                 AgeRating: ExtractAgeRating(details.ReleaseDates),
                 Countries: details.ProductionCountries.Select(c => c.Name).ToList(),
-                Genres: details.Genres.Select(g => g.Name).ToList(),
+                Genres: details.Genres.Select(MapGenre).ToList(),
                 Tags: details.Keywords?.Keywords.Select(k => k.Name).Take(10).ToList() ?? [],
                 People: people
             );

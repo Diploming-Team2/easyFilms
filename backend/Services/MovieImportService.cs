@@ -8,6 +8,14 @@ namespace backend.Services
 {
     public record ImportSummary(int Added, int Skipped, int Failed);
 
+    public record SingleImportResult(
+        bool Success,
+        int StatusCode,
+        string Message,
+        Guid? MediaItemId = null,
+        string? Title = null
+    );
+
     public class MovieImportService
     {
         private readonly ArchiveOrgService _archiveService;
@@ -36,7 +44,7 @@ namespace backend.Services
             {
                 try
                 {
-                    //1. check if we already have that film using ExternalId
+                    // 1. check if we already have that film using ExternalId
                     var exists = await _context.MediaItems
                         .AnyAsync(m => m.ExternalId == doc.Identifier);
 
@@ -46,7 +54,7 @@ namespace backend.Services
                         continue;
                     }
 
-                    //2. get .mp4 from archive.org
+                    // 2. get .mp4 from archive.org
                     var archiveMovie = await _archiveService.GetMovieDetailsAsync(doc.Identifier);
                     if (archiveMovie is null)
                     {
@@ -54,7 +62,7 @@ namespace backend.Services
                         continue;
                     }
 
-                    //3. search in TMDB (backup is archive.org)
+                    // 3. search in TMDB (backup is archive.org)
                     TmdbMovieResult? tmdb = null;
                     try
                     {
@@ -68,67 +76,13 @@ namespace backend.Services
                         _logger.LogWarning(ex, "TMDB lookup failed for {Title}", archiveMovie.Title);
                     }
 
-                    var fullDesc = tmdb?.Overview ?? archiveMovie.Description;
-                    var shortDesc = tmdb?.Tagline ?? Truncate(fullDesc, 200);
-
-                    DateOnly? releaseDate = tmdb?.ReleaseDate
-                        ?? (archiveMovie.ReleaseYear is >= 1888 and <= 2100
-                            ? new DateOnly(archiveMovie.ReleaseYear.Value, 1, 1)
-                            : null);
-
-                    var mediaItem = new MediaItem
-                    {
-                        Id = Guid.NewGuid(),
-                        ExternalId = archiveMovie.Identifier,
-                        IsVerified = false,
-                        Type = MediaItem.MediaType.Movie,
-                        Title = tmdb?.Title ?? archiveMovie.Title,
-                        OriginalTitle = tmdb?.OriginalTitle ?? archiveMovie.Title,
-                        ShortDescription = shortDesc,
-                        FullDescription = fullDesc,
-                        DurationInSeconds = tmdb?.DurationInSeconds ?? archiveMovie.DurationSeconds ?? 0,
-                        ReleaseDate = releaseDate,
-                        AddedDate = DateTime.UtcNow,
-                        PosterUrl = tmdb?.PosterUrl ?? archiveMovie.FallbackPosterUrl,
-                        BackdropUrl = tmdb?.BackdropUrl ?? archiveMovie.FallbackPosterUrl,
-                        HlsPlaylistUrl = archiveMovie.VideoUrl,
-                        Screenplay = tmdb?.Screenplay,
-                        AgeRating = tmdb?.AgeRating,
-                        Countries = tmdb?.Countries ?? [],
-                        Tags = tmdb?.Tags ?? []
-                    };
-
-                    //4. linking genres (taking into account the unique Name and Slug indexes)
-                    if (tmdb is not null)
-                    {
-                        foreach (var rawGenre in tmdb.Genres)
-                        {
-                            var genre = await GetOrCreateGenreAsync(rawGenre);
-                            if (genre is not null && !mediaItem.Genres.Contains(genre))
-                                mediaItem.Genres.Add(genre);
-                        }
-
-                        //5. linking actors/directors/producers
-                        var groupedPeople = tmdb.People.GroupBy(p => p.TmdbId);
-                        foreach (var group in groupedPeople)
-                        {
-                            var first = group.First();
-                            var roles = group.Select(p => p.Role).Distinct().ToList();
-
-                            var actor = await GetOrCreateActorAsync(first.TmdbId, first.Name, first.ImageUrl, roles);
-                            if (!mediaItem.Actors.Contains(actor))
-                                mediaItem.Actors.Add(actor);
-                        }
-                    }
-
-                    _context.MediaItems.Add(mediaItem);
-                    await _context.SaveChangesAsync();
+                    // 4. create and save MediaItem with genres & actors
+                    await SaveMediaItemAsync(archiveMovie, tmdb, isVerified: false);
                     added++;
                 }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Failed to import archive item {Identifier}", doc.Identifier);
-                    //clear the ChangeTracker after an error so that a corrupted thing doesn't block next films
                     _context.ChangeTracker.Clear();
                     failed++;
                 }
@@ -137,10 +91,114 @@ namespace backend.Services
             return new ImportSummary(added, skipped, failed);
         }
 
-        private async Task<Genre?> GetOrCreateGenreAsync(string rawName)
+        public async Task<SingleImportResult> ImportSingleMovieAsync(
+            string archiveIdentifier,
+            int? tmdbId = null,
+            bool markAsVerified = true)
         {
-            var name = Capitalize(rawName.Trim());
-            var slug = ToSlug(name);
+            var cleanId = NormalizeArchiveIdentifier(archiveIdentifier);
+            if (string.IsNullOrWhiteSpace(cleanId))
+                return new SingleImportResult(false, 400, "Empty archiveIdentifier.");
+
+            var exists = await _context.MediaItems
+                .AnyAsync(m => m.ExternalId == cleanId);
+
+            if (exists)
+                return new SingleImportResult(false, 409, $"The film '{cleanId}' is already in the database.");
+
+            var archiveMovie = await _archiveService.GetMovieDetailsAsync(cleanId);
+            if (archiveMovie is null)
+                return new SingleImportResult(false, 404, $"'{cleanId}' was not found on archive.org, or it does not contain an .mp4 file.");
+
+            TmdbMovieResult? tmdb;
+            if (tmdbId.HasValue)
+            {
+                tmdb = await _tmdbService.GetMovieDetailsByIdAsync(tmdbId.Value);
+                if (tmdb is null)
+                    return new SingleImportResult(false, 404, $"Movie with TMDB ID {tmdbId.Value} not found.");
+            }
+            else
+            {
+                tmdb = await _tmdbService.FindMovieDetailsAsync(archiveMovie.Title, archiveMovie.ReleaseYear);
+            }
+
+            // if tmdb not present then movie is not verified for safety reasons
+            var isVerified = markAsVerified && tmdb is not null;
+            var mediaItem = await SaveMediaItemAsync(archiveMovie, tmdb, isVerified);
+
+            return new SingleImportResult(
+                Success: true,
+                StatusCode: 201,
+                Message: $"The film '{mediaItem.Title}' has been successfully imported.",
+                MediaItemId: mediaItem.Id,
+                Title: mediaItem.Title
+            );
+        }
+
+        private async Task<MediaItem> SaveMediaItemAsync(
+            ArchiveMovieResult archiveMovie,
+            TmdbMovieResult? tmdb,
+            bool isVerified)
+        {
+            var fullDesc = tmdb?.Overview ?? archiveMovie.Description;
+            var shortDesc = tmdb?.Tagline ?? Truncate(fullDesc, 200);
+
+            DateOnly? releaseDate = tmdb?.ReleaseDate
+                ?? (archiveMovie.ReleaseYear is >= 1888 and <= 2100
+                    ? new DateOnly(archiveMovie.ReleaseYear.Value, 1, 1)
+                    : null);
+
+            var mediaItem = new MediaItem
+            {
+                Id = Guid.NewGuid(),
+                ExternalId = archiveMovie.Identifier,
+                IsVerified = isVerified,
+                Type = MediaItem.MediaType.Movie,
+                Title = tmdb?.Title ?? archiveMovie.Title,
+                OriginalTitle = tmdb?.OriginalTitle ?? archiveMovie.Title,
+                ShortDescription = shortDesc,
+                FullDescription = fullDesc,
+                DurationInSeconds = tmdb?.DurationInSeconds ?? archiveMovie.DurationSeconds ?? 0,
+                ReleaseDate = releaseDate,
+                AddedDate = DateTime.UtcNow,
+                PosterUrl = tmdb?.PosterUrl ?? archiveMovie.FallbackPosterUrl,
+                BackdropUrl = tmdb?.BackdropUrl ?? archiveMovie.FallbackPosterUrl,
+                HlsPlaylistUrl = archiveMovie.VideoUrl,
+                Screenplay = tmdb?.Screenplay,
+                AgeRating = tmdb?.AgeRating,
+                Countries = tmdb?.Countries ?? [],
+                Tags = tmdb?.Tags ?? []
+            };
+
+            if (tmdb is not null)
+            {
+                foreach (var tmdbGenre in tmdb.Genres)
+                {
+                    var genre = await GetOrCreateGenreAsync(tmdbGenre.Name, tmdbGenre.Slug);
+                    if (genre is not null && !mediaItem.Genres.Contains(genre))
+                        mediaItem.Genres.Add(genre);
+                }
+
+                foreach (var group in tmdb.People.GroupBy(p => p.TmdbId))
+                {
+                    var first = group.First();
+                    var roles = group.Select(p => p.Role).Distinct().ToList();
+
+                    var actor = await GetOrCreateActorAsync(first.TmdbId, first.Name, first.ImageUrl, roles);
+                    if (!mediaItem.Actors.Contains(actor))
+                        mediaItem.Actors.Add(actor);
+                }
+            }
+
+            _context.MediaItems.Add(mediaItem);
+            await _context.SaveChangesAsync();
+            return mediaItem;
+        }
+
+        private async Task<Genre?> GetOrCreateGenreAsync(string rawName, string rawSlug)
+        {
+            var name = rawName.Trim();
+            var slug = rawSlug.Trim().ToLowerInvariant();
             if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(slug)) return null;
 
             var existing = await _context.Genres
@@ -198,63 +256,13 @@ namespace backend.Services
             return clean.Length <= maxLength ? clean : clean[..(maxLength - 3)] + "...";
         }
 
-        private static string Capitalize(string value) =>
-            string.IsNullOrEmpty(value) ? value : char.ToUpper(value[0]) + value[1..];
-
-        //transliteration for ukrainian genres TMDB ("Наукова фантастика" -> "naukova-fantastyka")
-        private static string ToSlug(string text)
+        // allows the input of URL and name
+        private static string NormalizeArchiveIdentifier(string input)
         {
-            var map = new Dictionary<char, string>
-            {
-                ['а'] = "a",
-                ['б'] = "b",
-                ['в'] = "v",
-                ['г'] = "h",
-                ['ґ'] = "g",
-                ['д'] = "d",
-                ['е'] = "e",
-                ['є'] = "ye",
-                ['ж'] = "zh",
-                ['з'] = "z",
-                ['и'] = "y",
-                ['і'] = "i",
-                ['ї'] = "yi",
-                ['й'] = "y",
-                ['к'] = "k",
-                ['л'] = "l",
-                ['м'] = "m",
-                ['н'] = "n",
-                ['о'] = "o",
-                ['п'] = "p",
-                ['р'] = "r",
-                ['с'] = "s",
-                ['т'] = "t",
-                ['у'] = "u",
-                ['ф'] = "f",
-                ['х'] = "kh",
-                ['ц'] = "ts",
-                ['ч'] = "ch",
-                ['ш'] = "sh",
-                ['щ'] = "shch",
-                ['ь'] = "",
-                ['ю'] = "yu",
-                ['я'] = "ya",
-                ['\''] = "",
-                ['’'] = ""
-            };
-
-            var sb = new StringBuilder();
-            foreach (var ch in text.ToLowerInvariant())
-            {
-                if (map.TryGetValue(ch, out var latin))
-                    sb.Append(latin);
-                else if (char.IsLetterOrDigit(ch))
-                    sb.Append(ch);
-                else
-                    sb.Append('-');
-            }
-
-            return Regex.Replace(sb.ToString(), "-+", "-").Trim('-');
+            var trimmed = input.Trim().TrimEnd('/');
+            var marker = "/details/";
+            var idx = trimmed.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            return idx >= 0 ? trimmed[(idx + marker.Length)..].Split('/')[0] : trimmed;
         }
     }
 }

@@ -1,4 +1,5 @@
-﻿using backend.Services;
+﻿using backend.DTO.Converters;
+using backend.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -33,6 +34,26 @@ namespace backend.Controllers
             {
                 message = $"Imported {summary.Added} films (skipped: {summary.Skipped}, failed: {summary.Failed}).",
                 summary
+            });
+        }
+
+        [HttpPost("movie")]
+        public async Task<IActionResult> ImportSingleMovie([FromBody] ImportSingleMovieRequest request)
+        {
+            var result = await _importService.ImportSingleMovieAsync(
+                request.ArchiveIdentifier,
+                request.TmdbId,
+                request.MarkAsVerified
+            );
+
+            if (!result.Success)
+                return StatusCode(result.StatusCode, new { message = result.Message });
+
+            return StatusCode(StatusCodes.Status201Created, new
+            {
+                message = result.Message,
+                mediaItemId = result.MediaItemId,
+                title = result.Title
             });
         }
     }

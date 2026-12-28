@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import AuthPage from './pages/AuthPage'
 import HomePage from './pages/HomePage'
+import MoviesPage from './pages/MoviesPage'
 import PlanPeriodPage from './pages/PlanPeriodPage'
 import PlansLayout from './pages/PlansLayout'
 import PlansPage from './pages/PlansPage'
@@ -33,6 +34,7 @@ function App() {
         <Route path="/plans/period" element={<PlanPeriodPage />} />
       </Route>
       <Route element={<MainLayout />}>
+        <Route path="/movies" element={<MoviesPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/profile" element={<ProfileLayout />}>

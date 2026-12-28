@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import logo from '@/assets/logo.svg'
 import searchIcon from '@/assets/searchIcon.svg'
 import watchPartyIcon from '@/assets/watchPartyIcon.svg'
@@ -7,14 +7,7 @@ import profileIcon from '@/assets/profileIcon.svg'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useProfile } from '@/hooks/useUserProfile'
 import Avatar from '@/components/Avatar'
-
-const navLinks = [
-  { label: 'Фільми', to: '/movies' },
-  { label: 'Серіали', to: '/series' },
-  { label: 'Мультфільми', to: '/cartoons' },
-  { label: 'Аніме', to: '/anime' },
-  { label: 'Актори', to: '/actors' },
-]
+import { sections } from '@/lib/sections'
 
 function Header() {
   const token = useAuthStore((state) => state.token)
@@ -48,14 +41,20 @@ function Header() {
 
         {/* Center: Category Pill */}
         <nav className="hidden items-center gap-1 rounded-full border border-line bg-surface px-2 py-1.5 lg:flex">
-          {navLinks.map((item) => (
-            <Link
+          {sections.map((item) => (
+            <NavLink
               key={item.to}
               to={item.to}
-              className="rounded-full px-3.5 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-line/50 hover:text-fg"
+              className={({ isActive }) =>
+                `rounded-full px-3.5 py-1.5 text-sm transition-colors ${
+                  isActive
+                    ? 'bg-accent font-bold text-on-accent'
+                    : 'text-fg-secondary hover:bg-line/50 hover:text-fg'
+                }`
+              }
             >
               {item.label}
-            </Link>
+            </NavLink>
           ))}
         </nav>
 

@@ -32,6 +32,7 @@ namespace backend
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(options =>
             {
+                options.SchemaFilter<ImportRequestSchemaFilter>();
                 options.AddSecurityDefinition("bearer", new OpenApiSecurityScheme
                 {
                     Type = SecuritySchemeType.Http,
@@ -129,7 +130,16 @@ namespace backend
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("easyFilms/1.0 (https://github.com/easyFilms; academic-project)");
             });
 
-            builder.Services.AddScoped<MovieImportService>();
+            builder.Services.AddHttpClient<AniListService>(client =>
+            {
+                client.BaseAddress = new Uri("https://graphql.anilist.co/");
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            });
+
+            builder.Services.AddScoped<MovieImportService>(); //and cartoons
+            builder.Services.AddScoped<AnimeImportService>();
+            builder.Services.AddScoped<SeriesImportService>();
             builder.Services.AddScoped<ActorEnrichmentService>();
             
             var app = builder.Build();

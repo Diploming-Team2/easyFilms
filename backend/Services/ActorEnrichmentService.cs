@@ -32,6 +32,13 @@ namespace backend.Services
         private const int ShortBioMaxLength = 300;
         private static readonly TimeSpan LazyEnrichTimeout = TimeSpan.FromSeconds(8);
 
+        private static readonly Regex CyrillicRegex = new(@"[А-Яа-яІіЇїЄєҐґ]", RegexOptions.Compiled);
+        private static readonly Regex LatinRegex = new(@"[A-Za-z]", RegexOptions.Compiled);
+        private static readonly Regex SentenceEndRegex = new(
+            @"(?<!\b(?:Mr|Mrs|Ms|Dr|Jr|Sr|St|Prof|Rev|Capt|Col|Gen|Lt|Sgt|vs|etc|No|U\.S|U\.K|[A-Z]))[.!?](?=\s|$)",
+            RegexOptions.Compiled
+        );
+
         private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> ActorLocks = new();
         private static readonly SemaphoreSlim BatchLock = new(1, 1);
 
@@ -405,19 +412,32 @@ namespace backend.Services
         {
             var changed = false;
 
-            var fullBio = !string.IsNullOrWhiteSpace(tmdb?.Biography)
+            // Normalize previously imported Cyrillic actor names to canonical English when TMDB provides a Latin name
+            if (!string.IsNullOrWhiteSpace(tmdb?.Name) &&
+                CyrillicRegex.IsMatch(actor.Name) &&
+                LatinRegex.IsMatch(tmdb.Name))
+            {
+                var englishName = tmdb.Name.Trim();
+                if (englishName.Length > 300)
+                    englishName = englishName[..300];
+
+                if (!string.Equals(actor.Name, englishName, StringComparison.Ordinal))
+                {
+                    actor.Name = englishName;
+                    changed = true;
+                }
+            }
+
+            var rawFullBio = !string.IsNullOrWhiteSpace(tmdb?.Biography)
                 ? tmdb.Biography
                 : wiki?.Extract;
 
+            var fullBio = CleanBiography(rawFullBio);
             var shortBio = BuildShortBio(fullBio, wiki?.Description ?? wikidata?.Description);
             var nationality = wikidata?.Nationality ?? tmdb?.CountryOfBirth;
-            var birthDate = tmdb?.BirthDate ?? wikidata?.BirthDate;
-            var startOfCareer = wikidata?.StartOfCareer ?? tmdb?.EarliestCreditDate;
-            var endOfCareer = wikidata?.EndOfCareer ?? tmdb?.DeathDate ?? wikidata?.DeathDate;
             var imageUrl = tmdb?.ProfileUrl ?? wiki?.ThumbnailUrl;
 
-            if (startOfCareer.HasValue && endOfCareer.HasValue && endOfCareer.Value < startOfCareer.Value)
-                endOfCareer = null;
+            var (birthDate, startOfCareer, endOfCareer) = ResolveAndValidateDates(tmdb, wikidata);
 
             if (ShouldApply(actor.FullBio, fullBio, force))
             {
@@ -443,9 +463,16 @@ namespace backend.Services
                 changed = true;
             }
 
+            // Apply validated dates (and clear previously corrupted dates when re-enriching with force=true)
             if (birthDate.HasValue && (force || !actor.BirthDate.HasValue) && actor.BirthDate != birthDate)
             {
                 actor.BirthDate = birthDate;
+                changed = true;
+            }
+            else if (force && !birthDate.HasValue && actor.BirthDate.HasValue &&
+                     actor.StartOfCareer.HasValue && actor.BirthDate.Value >= actor.StartOfCareer.Value)
+            {
+                actor.BirthDate = null;
                 changed = true;
             }
 
@@ -454,14 +481,164 @@ namespace backend.Services
                 actor.StartOfCareer = startOfCareer;
                 changed = true;
             }
+            else if (force && !startOfCareer.HasValue && actor.StartOfCareer.HasValue &&
+                     actor.BirthDate.HasValue && actor.StartOfCareer.Value < actor.BirthDate.Value)
+            {
+                actor.StartOfCareer = null;
+                changed = true;
+            }
 
             if (endOfCareer.HasValue && (force || !actor.EndOfCareer.HasValue) && actor.EndOfCareer != endOfCareer)
             {
                 actor.EndOfCareer = endOfCareer;
                 changed = true;
             }
+            else if (force && !endOfCareer.HasValue && actor.EndOfCareer.HasValue &&
+                     ((actor.BirthDate.HasValue && actor.EndOfCareer.Value < actor.BirthDate.Value) ||
+                      (actor.StartOfCareer.HasValue && actor.EndOfCareer.Value < actor.StartOfCareer.Value)))
+            {
+                actor.EndOfCareer = null;
+                changed = true;
+            }
 
             return changed;
+        }
+
+        private static (DateOnly? BirthDate, DateOnly? StartOfCareer, DateOnly? EndOfCareer) ResolveAndValidateDates(
+            TmdbPersonDetailsResult? tmdb,
+            WikidataPersonResult? wikidata)
+        {
+            var birthFromTmdb = tmdb?.BirthDate;
+            var birthDate = birthFromTmdb ?? wikidata?.BirthDate;
+            var deathDate = tmdb?.DeathDate ?? wikidata?.DeathDate;
+
+            if (birthDate.HasValue && deathDate.HasValue && deathDate.Value < birthDate.Value)
+                deathDate = null;
+
+            var wikiStart = wikidata?.StartOfCareer;
+            var tmdbStart = tmdb?.EarliestCreditDate;
+
+            // Reject impossible Wikidata start dates (e.g. before actor was born or after death)
+            if (wikiStart.HasValue)
+            {
+                if (birthDate.HasValue && wikiStart.Value < birthDate.Value)
+                    wikiStart = null;
+                else if (deathDate.HasValue && wikiStart.Value > deathDate.Value)
+                    wikiStart = null;
+            }
+
+            if (tmdbStart.HasValue)
+            {
+                if (birthDate.HasValue && tmdbStart.Value < birthDate.Value)
+                    tmdbStart = null;
+            }
+
+            DateOnly? startOfCareer;
+            if (wikiStart.HasValue && tmdbStart.HasValue)
+            {
+                // If Wikidata P2031 is >10 years later than a plausible TMDB debut (e.g. vandalized/late entry), prefer TMDB
+                var tmdbLooksRealistic = !birthDate.HasValue || tmdbStart.Value.Year >= birthDate.Value.Year + 4;
+                startOfCareer = (tmdbLooksRealistic && wikiStart.Value.Year - tmdbStart.Value.Year > 10)
+                    ? tmdbStart
+                    : wikiStart;
+            }
+            else
+            {
+                startOfCareer = wikiStart ?? tmdbStart;
+            }
+
+            // If BirthDate came only from Wikidata and is >= StartOfCareer (e.g. "20th century" -> 2000-01-01), discard it
+            if (!birthFromTmdb.HasValue && birthDate.HasValue && startOfCareer.HasValue &&
+                birthDate.Value >= startOfCareer.Value)
+            {
+                birthDate = null;
+            }
+
+            var wikiEnd = wikidata?.EndOfCareer;
+            if (wikiEnd.HasValue)
+            {
+                if ((birthDate.HasValue && wikiEnd.Value < birthDate.Value) ||
+                    (startOfCareer.HasValue && wikiEnd.Value < startOfCareer.Value))
+                {
+                    wikiEnd = null;
+                }
+            }
+
+            var endOfCareer = wikiEnd ?? deathDate;
+            if (endOfCareer.HasValue &&
+                ((birthDate.HasValue && endOfCareer.Value < birthDate.Value) ||
+                 (startOfCareer.HasValue && endOfCareer.Value < startOfCareer.Value)))
+            {
+                endOfCareer = null;
+            }
+
+            return (birthDate, startOfCareer, endOfCareer);
+        }
+
+        private static string? CleanBiography(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return null;
+
+            var text = raw
+                .Replace("\u200B", string.Empty)
+                .Replace("\u200C", string.Empty)
+                .Replace("\u200D", string.Empty)
+                .Replace("\uFEFF", string.Empty)
+                .Replace('\u00A0', ' ')
+                .Replace("\r\n", "\n")
+                .Replace('\r', '\n');
+
+            // Remove leading Wikipedia header boilerplate
+            text = Regex.Replace(
+                text,
+                @"^\s*From Wikipedia(?:\s*\([^)]*\))?,?\s*the free encyclopedia\.?\s*",
+                string.Empty,
+                RegexOptions.IgnoreCase
+            );
+
+            // Remove trailing Wikipedia / CC-BY-SA / IMDb attribution boilerplate
+            text = Regex.Replace(
+                text,
+                @"\s*Description above from the Wikipedia.*?on Wikipedia\.?\s*$",
+                string.Empty,
+                RegexOptions.IgnoreCase | RegexOptions.Singleline
+            );
+            text = Regex.Replace(
+                text,
+                @"\s*From Wikipedia(?:\s*\([^)]*\))?,?\s*the free encyclopedia\.?\s*$",
+                string.Empty,
+                RegexOptions.IgnoreCase
+            );
+            text = Regex.Replace(
+                text,
+                @"\s*Source:\s*Article\s+"".*?""\s+from Wikipedia.*$",
+                string.Empty,
+                RegexOptions.IgnoreCase | RegexOptions.Singleline
+            );
+            text = Regex.Replace(
+                text,
+                @"\s*\[biography\s*\(excerpted\)\s*from Wikipedia\]\s*",
+                string.Empty,
+                RegexOptions.IgnoreCase
+            );
+            text = Regex.Replace(
+                text,
+                @"\s*-\s*IMDb\s+mini\s+biography\s+by:.*$",
+                string.Empty,
+                RegexOptions.IgnoreCase | RegexOptions.Singleline
+            );
+            text = Regex.Replace(
+                text,
+                @"\s*-\s*Wiki\s*$",
+                string.Empty,
+                RegexOptions.IgnoreCase
+            );
+
+            text = Regex.Replace(text, @"[ \t]+", " ");
+            text = Regex.Replace(text, @" *\n *", "\n");
+            text = Regex.Replace(text, @"\n{3,}", "\n\n").Trim();
+
+            return string.IsNullOrWhiteSpace(text) ? null : text;
         }
 
         private static bool ShouldApply(string? currentValue, string? candidateValue, bool force)
@@ -483,20 +660,16 @@ namespace backend.Services
                 if (normalized.Length <= ShortBioMaxLength)
                     return normalized;
 
-                //try to end cleanly on a sentence boundary within ShortBioMaxLength
+                // Try to end cleanly on a real sentence boundary (avoiding Mr., Mrs., Ms., Dr., U.S., etc.)
                 var slice = normalized[..ShortBioMaxLength];
-                var lastSentenceEnd = Math.Max(
-                    slice.LastIndexOf(". ", StringComparison.Ordinal),
-                    Math.Max(
-                        slice.LastIndexOf("! ", StringComparison.Ordinal),
-                        slice.LastIndexOf("? ", StringComparison.Ordinal)
-                    )
-                );
+                var matches = SentenceEndRegex.Matches(slice);
+                for (var i = matches.Count - 1; i >= 0; i--)
+                {
+                    if (matches[i].Index >= 80)
+                        return slice[..(matches[i].Index + 1)].Trim();
+                }
 
-                if (lastSentenceEnd >= 80)
-                    return slice[..(lastSentenceEnd + 1)].Trim();
-
-                //otherwise cut on the last word boundary
+                // Otherwise cut on the last word boundary
                 var cutLimit = ShortBioMaxLength - 3;
                 var lastSpace = normalized.LastIndexOf(' ', cutLimit);
                 var cutIndex = lastSpace >= 80 ? lastSpace : cutLimit;

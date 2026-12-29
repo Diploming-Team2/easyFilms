@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Services
 {
-    public record ImportSummary(int Added, int Skipped, int Failed);
+    public record ImportSummary(int Added, int Skipped, int Failed, int ClassifiedAsAnime = 0);
 
     public record SingleImportResult(
         bool Success,
@@ -12,6 +12,7 @@ namespace backend.Services
         string Message,
         Guid? MediaItemId = null,
         string? Title = null,
+        string? MediaType = null,
         bool TmdbMatched = false
     );
 
@@ -44,7 +45,7 @@ namespace backend.Services
             ArchiveSortBy sortBy = ArchiveSortBy.Downloads)
         {
             var docs = await _archiveService.SearchByCollectionAsync(collection, topic, count, page, sortBy);
-            int added = 0, skipped = 0, failed = 0;
+            int added = 0, skipped = 0, failed = 0, classifiedAsAnime = 0;
 
             foreach (var doc in docs)
             {
@@ -89,8 +90,11 @@ namespace backend.Services
                     }
 
                     // 4. create and save MediaItem with genres & actors
-                    await SaveMediaItemAsync(archiveMovie, tmdb, isVerified: false, defaultType: defaultType);
+                    var savedItem = await SaveMediaItemAsync(archiveMovie, tmdb, isVerified: false, defaultType: defaultType);
                     added++;
+
+                    if (savedItem.Type == MediaItem.MediaType.Anime && defaultType != MediaItem.MediaType.Anime)
+                        classifiedAsAnime++;
                 }
                 catch (Exception ex)
                 {
@@ -100,13 +104,14 @@ namespace backend.Services
                 }
             }
 
-            return new ImportSummary(added, skipped, failed);
+            return new ImportSummary(added, skipped, failed, classifiedAsAnime);
         }
 
         public async Task<SingleImportResult> ImportSingleMovieAsync(
             string archiveIdentifier,
             int? tmdbId = null,
-            bool markAsVerified = true)
+            bool markAsVerified = true,
+            MediaItem.MediaType defaultType = MediaItem.MediaType.Movie)
         {
             var cleanId = NormalizeArchiveIdentifier(archiveIdentifier);
             if (string.IsNullOrWhiteSpace(cleanId))
@@ -116,14 +121,14 @@ namespace backend.Services
                 .AnyAsync(m => m.ExternalId == cleanId);
 
             if (exists)
-                return new SingleImportResult(false, 409, $"The film '{cleanId}' is already in the database.");
+                return new SingleImportResult(false, 409, $"The item '{cleanId}' is already in the database.");
 
             var archiveMovie = await _archiveService.GetMovieDetailsAsync(cleanId);
             if (archiveMovie is null)
                 return new SingleImportResult(false, 404, $"'{cleanId}' was not found on archive.org, or it does not contain an .mp4 file.");
 
             TmdbMovieResult? tmdb;
-            if (tmdbId.HasValue)
+            if (tmdbId is > 0)
             {
                 tmdb = await _tmdbService.GetMovieDetailsByIdAsync(tmdbId.Value);
                 if (tmdb is null)
@@ -136,14 +141,15 @@ namespace backend.Services
 
             //if tmdb not present then movie is not verified for safety reasons
             var isVerified = markAsVerified && tmdb is not null;
-            var mediaItem = await SaveMediaItemAsync(archiveMovie, tmdb, isVerified);
+            var mediaItem = await SaveMediaItemAsync(archiveMovie, tmdb, isVerified, defaultType);
 
             return new SingleImportResult(
                 Success: true,
                 StatusCode: 201,
-                Message: $"The film '{mediaItem.Title}' has been successfully imported.",
+                Message: $"The {mediaItem.Type.ToString().ToLowerInvariant()} '{mediaItem.Title}' has been successfully imported.",
                 MediaItemId: mediaItem.Id,
                 Title: mediaItem.Title,
+                MediaType: mediaItem.Type.ToString(),
                 TmdbMatched: tmdb is not null
             );
         }

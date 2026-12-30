@@ -5,7 +5,8 @@ import { useProfile } from "@/hooks/useUserProfile"
 import playIcon from '@/assets/profile/playIcon.svg'
 import plusIcon from '@/assets/profile/plusIcon.svg'
 import heartIcon from '@/assets/profile/heartIcon.svg'
-import AccordionItem from "../ui/AccordionItem"
+import AccordionItem, { Accordion } from "../ui/AccordionItem"
+import { EmptyState } from "../ui/EmptyState"
 import { DeleteAccountModal } from "./DeleteAccountModal"
 import { LogoutModal } from "./LogoutModal"
 import { useState } from "react"
@@ -17,7 +18,6 @@ function ProfileOverviewTab() {
   const { data: myList = [], isLoading: loadingMyList, isError: myListError, } = useMyList()
   const { data: favoriteActors = [], isLoading: loadingActors, isError: actorsError, } = useActors()
 
-  const [openId, setOpenId] = useState<string | null>(null)
   const [isLogoutOpen, setIsLogoutOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [language] = useState('Українська') //setLanguage
@@ -26,34 +26,21 @@ function ProfileOverviewTab() {
   const [password] = useState('Змінити') //setPassword
   const [notifications] = useState('Увімкнено') //setNotifications
 
-  const toggle = (id: string) => {
-    setOpenId((prev) => (prev === id ? null : id))
-  }
-
   return (
     <div className="flex flex-col">
       <section>
         <h2 className="text-[22px] font-bold text-fg">Продовжити перегляд</h2>
         {loadingHistory ? (
           <p className="mt-4 text-sm text-fg-muted">Завантаження...</p>
-        ) : historyError || continueWatching.length === 0 ? ( //make a component for empty state boxes, this is absurd
-          <div className="mt-4 flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface px-6 py-8 text-center">
-            <img src={playIcon} alt="Дивитись" width={56} height={56} className="justify-center" />
-
-            <h3 className="mt-4 text-base font-bold text-fg">
-              Ви ще нічого не дивилися
-            </h3>
-            <p className="mt-1.5 max-w-xl text-sm text-fg-muted">
-              Почніть із чогось нового: фільми та серіали, які ви почали, з’являться тут,
-              щоб продовжити з того ж місця.
-            </p>
-            <Link
-              to="/movies"
-              className="mt-6 rounded-xl bg-accent px-6 py-3 text-sm font-bold text-black transition-opacity hover:opacity-90"
-            >
-              Знайти що подивитися
-            </Link>
-          </div>
+        ) : historyError || continueWatching.length === 0 ? (
+          <EmptyState
+            icon={playIcon}
+            iconAlt="Дивитись"
+            title="Ви ще нічого не дивилися"
+            description="Почніть із чогось нового: фільми та серіали, які ви почали, з’являться тут, щоб продовжити з того ж місця."
+            actionLabel="Знайти що подивитися"
+            actionTo="/movies"
+          />
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {continueWatching.slice(0, 4).map((movie) => {
@@ -95,22 +82,14 @@ function ProfileOverviewTab() {
         {loadingMyList ? (
           <p className="mt-4 text-sm text-fg-muted">Завантаження...</p>
         ) : myListError || myList.length === 0 ? (
-          <div className="mt-4 flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface px-6 py-8 text-center">
-            <img src={plusIcon} alt="Плюс" width={56} height={56} className="justify-center" />
-
-            <h3 className="mt-4 text-base font-bold text-fg">
-              Список порожній
-            </h3>
-            <p className="mt-1.5 max-w-xl text-sm text-fg-muted">
-              Додавайте фільми та серіали кнопкою «До списку», щоб не загубити їх.
-            </p>
-            <Link
-              to="/movies"
-              className="mt-6 rounded-xl bg-accent px-6 py-3 text-sm font-bold text-black transition-opacity hover:opacity-90"
-            >
-              Переглянути каталог
-            </Link>
-          </div>
+          <EmptyState
+            icon={plusIcon}
+            iconAlt="Плюс"
+            title="Список порожній"
+            description="Додавайте фільми та серіали кнопкою «До списку», щоб не загубити їх."
+            actionLabel="Переглянути каталог"
+            actionTo="/movies"
+          />
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             {myList.slice(0, 6).map((movie) => {
@@ -144,22 +123,14 @@ function ProfileOverviewTab() {
         {loadingActors ? (
           <p className="mt-4 text-sm text-fg-muted">Завантаження...</p>
         ) : actorsError || favoriteActors.length === 0 ? (
-          <div className="mt-4 flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface px-6 py-8 text-center">
-            <img src={heartIcon} alt="Серце" width={56} height={56} className="justify-center" />
-
-            <h3 className="mt-4 text-base font-bold text-fg">
-              Ви ще ні на кого не підписані
-            </h3>
-            <p className="mt-1.5 max-w-xl text-sm text-fg-muted">
-              Підписуйтесь на улюблених акторів і отримуйте сповіщення про їхні нові роботи.
-            </p>
-            <Link
-              to="/actors"
-              className="mt-6 rounded-xl bg-accent px-6 py-3 text-sm font-bold text-black transition-opacity hover:opacity-90"
-            >
-              Знайти акторів
-            </Link>
-          </div>
+          <EmptyState
+            icon={heartIcon}
+            iconAlt="Серце"
+            title="Ви ще ні на кого не підписані"
+            description="Підписуйтесь на улюблених акторів і отримуйте сповіщення про їхні нові роботи."
+            actionLabel="Знайти акторів"
+            actionTo="/actors"
+          />
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             {favoriteActors.map((actor) => (
@@ -184,58 +155,53 @@ function ProfileOverviewTab() {
       </section>
       <section>
         <h2 className="text-[22px] font-bold text-fg mt-8">Налаштування акаунта</h2>
-        <div className="mt-5 space-y-3">
+        <Accordion className="mt-5 space-y-3">
           <AccordionItem
+            id="language"
             badge="UA"
             title="Мова інтерфейсу"
             subtitle="Мова меню та підказок"
             value={language}
-            isOpen={openId === 'language'}
-            onToggle={() => toggle('language')}
           >
             <p>test</p>
           </AccordionItem>
           <AccordionItem
+            id="subtitle"
             badge="CC"
             title="Субтитри за замовчуванням"
             subtitle="Для фільмів і серіалів"
             value={subtitle}
-            isOpen={openId === 'subtitle'}
-            onToggle={() => toggle('subtitle')}
           >
             <p>test</p>
           </AccordionItem>
           <AccordionItem
+            id="quality"
             badge="HD"
             title="Якість відео"
             subtitle="Роздільна здатність відео"
             value={quality}
-            isOpen={openId === 'quality'}
-            onToggle={() => toggle('quality')}
           >
             <p>test</p>
           </AccordionItem>
           <AccordionItem
+            id="password"
             badge="PW"
             title="Пароль"
             subtitle="Востаннє змінено [дата]"
             value={password}
-            isOpen={openId === 'password'}
-            onToggle={() => toggle('password')}
           >
             <p>test</p>
           </AccordionItem>
           <AccordionItem
+            id="notifications"
             badge="NT"
             title="Сповіщення про нові серії"
             subtitle="Нові серії та роботи акторів"
             value={notifications}
-            isOpen={openId === 'notifications'}
-            onToggle={() => toggle('notifications')}
           >
             <p>test</p>
           </AccordionItem>
-        </div>
+        </Accordion>
         <div className="flex gap-3 py-5">
           <button
             type="button"

@@ -12,6 +12,9 @@ namespace backend.Services
         int Skipped = 0,
         int Failed = 0,
         int ClassifiedAsAnime = 0,
+        int SkippedCompilations = 0,
+        int SkippedDuplicates = 0,
+        int SkippedNoTmdbMatch = 0,
         string? NextPageToken = null
     );
 
@@ -54,6 +57,7 @@ namespace backend.Services
             string license = "any",
             string? channelId = null,
             bool requireTmdb = true,
+            bool skipCompilations = true,
             string? pageToken = null,
             CancellationToken ct = default)
         {
@@ -87,7 +91,7 @@ namespace backend.Services
                     ct
                 );
 
-                return await ImportVideosBatchAsync(page.Videos, page.NextPageToken, defaultType, requireTmdb, ct);
+                return await ImportVideosBatchAsync(page.Videos, page.NextPageToken, defaultType, requireTmdb, skipCompilations, ct);
             }
             catch (HttpRequestException ex)
             {
@@ -104,6 +108,7 @@ namespace backend.Services
             int count = 20,
             MediaItem.MediaType defaultType = MediaItem.MediaType.Movie,
             bool requireTmdb = true,
+            bool skipCompilations = true,
             string? pageToken = null,
             CancellationToken ct = default)
         {
@@ -137,7 +142,7 @@ namespace backend.Services
             try
             {
                 var page = await _youTubeService.GetPlaylistVideosAsync(playlistUrlOrId, count, pageToken, ct);
-                return await ImportVideosBatchAsync(page.Videos, page.NextPageToken, defaultType, requireTmdb, ct);
+                return await ImportVideosBatchAsync(page.Videos, page.NextPageToken, defaultType, requireTmdb, skipCompilations, ct);
             }
             catch (HttpRequestException ex)
             {
@@ -226,7 +231,7 @@ namespace backend.Services
             TmdbMovieResult? tmdb = null;
             if (tmdbId is > 0)
             {
-                tmdb = await _tmdbService.GetMovieDetailsByIdAsync(tmdbId.Value);
+                tmdb = await _tmdbService.GetMovieDetailsByIdAsync(tmdbId.Value, ct);
                 if (tmdb is null)
                 {
                     return new SingleYouTubeImportResult(
@@ -240,11 +245,33 @@ namespace backend.Services
             {
                 try
                 {
-                    tmdb = await _tmdbService.FindMovieDetailsAsync(video.SearchTitle, video.ReleaseYear);
+                    var matchOptions = BuildTmdbMatchOptions(video, defaultType);
+                    tmdb = await _tmdbService.FindMovieDetailsByCandidatesAsync(
+                        video.SearchTitleCandidates,
+                        matchOptions,
+                        ct
+                    );
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     _logger.LogWarning(ex, "TMDB lookup failed for YouTube video {VideoId}", video.VideoId);
+                }
+            }
+
+            if (tmdb is not null)
+            {
+                var resolvedType = ResolveMediaType(tmdb, defaultType);
+                var resolvedTitle = ResolveTitle(video, tmdb, resolvedType);
+                var releaseDate = tmdb.ReleaseDate ?? video.PublishedDate;
+
+                if (await ExistsDuplicateMediaAsync(resolvedType, resolvedTitle, releaseDate, ct))
+                {
+                    var yearSuffix = releaseDate.HasValue ? $" ({releaseDate.Value.Year})" : string.Empty;
+                    return new SingleYouTubeImportResult(
+                        false,
+                        StatusCodes.Status409Conflict,
+                        $"A {resolvedType.ToString().ToLowerInvariant()} titled '{resolvedTitle}'{yearSuffix} already exists in the database."
+                    );
                 }
             }
 
@@ -273,9 +300,12 @@ namespace backend.Services
             string? nextPageToken,
             MediaItem.MediaType defaultType,
             bool requireTmdb,
+            bool skipCompilations,
             CancellationToken ct)
         {
             int added = 0, skipped = 0, failed = 0, classifiedAsAnime = 0;
+            int skippedCompilations = 0, skippedDuplicates = 0, skippedNoTmdbMatch = 0;
+            var matchedTmdbIdsInBatch = new HashSet<int>();
 
             foreach (var video in videos)
             {
@@ -289,11 +319,19 @@ namespace backend.Services
                         continue;
                     }
 
+                    if (skipCompilations && video.IsLikelyCompilation)
+                    {
+                        skipped++;
+                        skippedCompilations++;
+                        continue;
+                    }
+
                     var externalId = $"youtube:{video.VideoId}";
                     var exists = await _context.MediaItems.AnyAsync(m => m.ExternalId == externalId, ct);
                     if (exists)
                     {
                         skipped++;
+                        skippedDuplicates++;
                         continue;
                     }
 
@@ -302,9 +340,14 @@ namespace backend.Services
                     {
                         try
                         {
-                            tmdb = await _tmdbService.FindMovieDetailsAsync(video.SearchTitle, video.ReleaseYear);
+                            var matchOptions = BuildTmdbMatchOptions(video, defaultType);
+                            tmdb = await _tmdbService.FindMovieDetailsByCandidatesAsync(
+                                video.SearchTitleCandidates,
+                                matchOptions,
+                                ct
+                            );
                         }
-                        catch (Exception ex)
+                        catch (Exception ex) when (ex is not OperationCanceledException)
                         {
                             _logger.LogWarning(ex, "TMDB lookup failed for YouTube video {VideoId}", video.VideoId);
                         }
@@ -313,7 +356,29 @@ namespace backend.Services
                     if (requireTmdb && tmdb is null)
                     {
                         skipped++;
+                        skippedNoTmdbMatch++;
                         continue;
+                    }
+
+                    if (tmdb is not null)
+                    {
+                        if (!matchedTmdbIdsInBatch.Add(tmdb.TmdbId))
+                        {
+                            skipped++;
+                            skippedDuplicates++;
+                            continue;
+                        }
+
+                        var resolvedType = ResolveMediaType(tmdb, defaultType);
+                        var resolvedTitle = ResolveTitle(video, tmdb, resolvedType);
+                        var releaseDate = tmdb.ReleaseDate ?? video.PublishedDate;
+
+                        if (await ExistsDuplicateMediaAsync(resolvedType, resolvedTitle, releaseDate, ct))
+                        {
+                            skipped++;
+                            skippedDuplicates++;
+                            continue;
+                        }
                     }
 
                     var saved = await SaveYouTubeMediaItemAsync(video, tmdb, isVerified: false, defaultType, ct);
@@ -333,14 +398,78 @@ namespace backend.Services
             return new YouTubeBatchImportResult(
                 Success: true,
                 StatusCode: StatusCodes.Status200OK,
-                Message: $"Imported {added} YouTube item(s) (skipped: {skipped}, failed: {failed}).",
+                Message: $"Imported {added} YouTube item(s) (skipped: {skipped} [compilations: {skippedCompilations}, duplicates: {skippedDuplicates}, noTmdbMatch: {skippedNoTmdbMatch}], failed: {failed}).",
                 Added: added,
                 Skipped: skipped,
                 Failed: failed,
                 ClassifiedAsAnime: classifiedAsAnime,
+                SkippedCompilations: skippedCompilations,
+                SkippedDuplicates: skippedDuplicates,
+                SkippedNoTmdbMatch: skippedNoTmdbMatch,
                 NextPageToken: nextPageToken
             );
         }
+
+        private static TmdbMovieMatchOptions BuildTmdbMatchOptions(
+            YouTubeVideoResult video,
+            MediaItem.MediaType defaultType)
+        {
+            var requireAnimation = defaultType is MediaItem.MediaType.Cartoon or MediaItem.MediaType.Anime;
+            var preferAnimation = requireAnimation || HasAnimationSignal(video);
+
+            return new TmdbMovieMatchOptions(
+                ExpectedYear: video.ReleaseYear,
+                VideoDurationSeconds: video.DurationSeconds,
+                RequireAnimationGenre: requireAnimation,
+                PreferAnimationGenre: preferAnimation,
+                EnforceDurationCheck: defaultType != MediaItem.MediaType.Trailer
+            );
+        }
+
+        private static bool HasAnimationSignal(YouTubeVideoResult video)
+        {
+            static bool ContainsAnimationKeyword(string? text) =>
+                !string.IsNullOrWhiteSpace(text) &&
+                (text.Contains("cartoon", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("animation", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("animated", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("anime", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("looney", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("terrytoon", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("noveltoon", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("merrie melodies", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("silly symphon", StringComparison.OrdinalIgnoreCase));
+
+            return ContainsAnimationKeyword(video.Title)
+                || ContainsAnimationKeyword(video.ChannelTitle)
+                || video.Tags.Any(ContainsAnimationKeyword);
+        }
+
+        private async Task<bool> ExistsDuplicateMediaAsync(
+            MediaItem.MediaType mediaType,
+            string title,
+            DateOnly? releaseDate,
+            CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(title) || !releaseDate.HasValue)
+                return false;
+
+            var normalized = title.Trim().ToLower();
+            return await _context.MediaItems.AnyAsync(
+                m => m.Type == mediaType
+                    && m.ReleaseDate == releaseDate
+                    && m.Title.ToLower() == normalized,
+                ct
+            );
+        }
+
+        private static string ResolveTitle(
+            YouTubeVideoResult video,
+            TmdbMovieResult? tmdb,
+            MediaItem.MediaType resolvedType) =>
+            resolvedType == MediaItem.MediaType.Trailer && tmdb is not null
+                ? $"{tmdb.Title} (Trailer)"
+                : tmdb?.Title ?? video.Title;
 
         private async Task<MediaItem> SaveYouTubeMediaItemAsync(
             YouTubeVideoResult video,
@@ -350,10 +479,7 @@ namespace backend.Services
             CancellationToken ct)
         {
             var resolvedType = ResolveMediaType(tmdb, defaultType);
-
-            var title = resolvedType == MediaItem.MediaType.Trailer && tmdb is not null
-                ? $"{tmdb.Title} (Trailer)"
-                : tmdb?.Title ?? video.Title;
+            var title = ResolveTitle(video, tmdb, resolvedType);
 
             var fullDesc = tmdb?.Overview ?? video.Description;
             var shortDesc = tmdb?.Tagline ?? Truncate(fullDesc, 200);

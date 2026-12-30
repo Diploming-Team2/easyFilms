@@ -22,13 +22,16 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-bg/95 backdrop-blur">
-      <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-4 px-6">
+      <div className="mx-auto flex h-[72px] items-center justify-between gap-4 px-6">
         {/* Logo + Search + Watch Party */}
         <div className="flex items-center gap-6">
           <Link to="/" aria-label="На головну" className="shrink-0">
             <img src={logo} alt="easyFilms" width={48} height={35} />
           </Link>
+        </div>
 
+        {/* Category Pill */}
+        <div className='flex gap-4'>
           <Link
             to="/search"
             className="flex items-center gap-2 text-sm text-fg-secondary transition-colors hover:text-fg"
@@ -44,20 +47,18 @@ function Header() {
             <img src={watchPartyIcon} alt="Спільний перегляд" width={10} height={10} />
             <span>Спільний перегляд</span>
           </Link>
+          <nav className="hidden items-center gap-1 rounded-full border border-line bg-surface px-2 py-1.5 lg:flex">
+            {navLinks.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="rounded-full px-3.5 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-line/50 hover:text-fg"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
         </div>
-
-        {/* Category Pill */}
-        <nav className="hidden items-center gap-1 rounded-full border border-line bg-surface px-2 py-1.5 lg:flex">
-          {navLinks.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className="rounded-full px-3.5 py-1.5 text-sm text-fg-secondary transition-colors hover:bg-line/50 hover:text-fg"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
 
         {/* AI Assistant + Language + Profile */}
         <div className="flex items-center gap-3">

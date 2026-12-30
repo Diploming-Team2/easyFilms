@@ -344,6 +344,7 @@ namespace backend.Controllers
             [FromQuery] string license = "any",
             [FromQuery] string? channelId = null,
             [FromQuery] bool? requireTmdb = null,
+            [FromQuery] bool? skipCompilations = null,
             [FromQuery] string? pageToken = null,
             CancellationToken ct = default)
         {
@@ -374,6 +375,9 @@ namespace backend.Controllers
             var shouldRequireTmdb = requireTmdb
                 ?? parsedType is not (MediaItem.MediaType.Trailer or MediaItem.MediaType.Interview);
 
+            var shouldSkipCompilations = skipCompilations
+                ?? parsedType is not (MediaItem.MediaType.Trailer or MediaItem.MediaType.Interview);
+
             var result = await _youTubeImportService.ImportFromSearchAsync(
                 query: query,
                 count: count,
@@ -382,6 +386,7 @@ namespace backend.Controllers
                 license: normalizedLicense,
                 channelId: channelId,
                 requireTmdb: shouldRequireTmdb,
+                skipCompilations: shouldSkipCompilations,
                 pageToken: pageToken,
                 ct: ct
             );
@@ -398,6 +403,9 @@ namespace backend.Controllers
                     added = result.Added,
                     classifiedAsAnime = result.ClassifiedAsAnime,
                     skipped = result.Skipped,
+                    skippedCompilations = result.SkippedCompilations,
+                    skippedDuplicates = result.SkippedDuplicates,
+                    skippedNoTmdbMatch = result.SkippedNoTmdbMatch,
                     failed = result.Failed
                 }
             });
@@ -409,6 +417,7 @@ namespace backend.Controllers
             [FromQuery] int count = 20,
             [FromQuery] string mediaType = "Movie",
             [FromQuery] bool? requireTmdb = null,
+            [FromQuery] bool? skipCompilations = null,
             [FromQuery] string? pageToken = null,
             CancellationToken ct = default)
         {
@@ -424,11 +433,15 @@ namespace backend.Controllers
             var shouldRequireTmdb = requireTmdb
                 ?? parsedType is not (MediaItem.MediaType.Trailer or MediaItem.MediaType.Interview);
 
+            var shouldSkipCompilations = skipCompilations
+                ?? parsedType is not (MediaItem.MediaType.Trailer or MediaItem.MediaType.Interview);
+
             var result = await _youTubeImportService.ImportFromPlaylistAsync(
                 playlistUrlOrId: playlistId,
                 count: count,
                 defaultType: parsedType,
                 requireTmdb: shouldRequireTmdb,
+                skipCompilations: shouldSkipCompilations,
                 pageToken: pageToken,
                 ct: ct
             );
@@ -445,6 +458,9 @@ namespace backend.Controllers
                     added = result.Added,
                     classifiedAsAnime = result.ClassifiedAsAnime,
                     skipped = result.Skipped,
+                    skippedCompilations = result.SkippedCompilations,
+                    skippedDuplicates = result.SkippedDuplicates,
+                    skippedNoTmdbMatch = result.SkippedNoTmdbMatch,
                     failed = result.Failed
                 }
             });

@@ -9,7 +9,7 @@ namespace backend.Services
     public record YouTubeVideoResult(
         string VideoId,
         string Title,
-        string SearchTitle,
+        List<string> SearchTitleCandidates,
         string? Description,
         int DurationSeconds,
         int? ReleaseYear,
@@ -19,7 +19,8 @@ namespace backend.Services
         string? ChannelTitle,
         List<string> Tags,
         bool Embeddable,
-        string? License
+        string? License,
+        bool IsLikelyCompilation
     );
 
     public record YouTubeBatchPageResult(
@@ -39,7 +40,14 @@ namespace backend.Services
             RegexOptions.IgnoreCase | RegexOptions.Compiled
         );
         private static readonly Regex PlaylistIdRegex = new(@"^[A-Za-z0-9_-]{10,64}$", RegexOptions.Compiled);
-        private static readonly Regex YearRegex = new(@"(?<!\d)((?:18|19|20)\d{2})(?!\d)", RegexOptions.Compiled);
+        private static readonly Regex CompilationTitleRegex = new(
+            @"\b(?:(?:mega|full|classic|cartoon|ultimate|best)?\s*compilation|marathon|best\s+(?:of|moments)|top\s+\d+|\d+\s*(?:hours?|hrs?|minutes?|mins?)\s+of|(?:classic\s+)?cartoons?\s+collection|full\s+episodes|back\s+to\s+back)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled
+        );
+        private static readonly Regex DescriptionReleaseYearRegex = new(
+            @"(?:\(((?:18|19|20)\d{2})\)|\b(?:released|made|produced|from|original(?:ly)?\s+released)\s+(?:in\s+)?((?:18|19|20)\d{2})\b|\b((?:18|19|20)\d{2})\s+(?:cartoon|film|movie|short|animated|terrytoons?|noveltoons?|looney\s+tunes|merrie\s+melodies|disney|fleischer|paramount)\b)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled
+        );
 
         private readonly HttpClient _httpClient;
         private readonly string? _apiKey;
@@ -182,8 +190,12 @@ namespace backend.Services
                         continue;
 
                     var rawTitle = WebUtility.HtmlDecode(item.Snippet.Title).Trim();
+                    var description = string.IsNullOrWhiteSpace(item.Snippet.Description)
+                        ? null
+                        : item.Snippet.Description.Trim();
                     var durationSeconds = ParseIso8601Duration(item.ContentDetails?.Duration);
-                    var (searchTitle, titleYear) = CleanYouTubeTitleForTmdb(rawTitle);
+                    var (searchTitleCandidates, titleYear) = TmdbService.ExtractPrioritizedMovieTitleCandidates(rawTitle);
+                    var descriptionYear = titleYear.HasValue ? null : ExtractReleaseYearFromDescription(description);
 
                     var publishedDate = item.Snippet.PublishedAt.HasValue
                         ? DateOnly.FromDateTime(item.Snippet.PublishedAt.Value.UtcDateTime)
@@ -203,22 +215,24 @@ namespace backend.Services
                         .Take(10)
                         .ToList() ?? [];
 
+                    var isLikelyCompilation = DetectCompilation(rawTitle, tags);
+
                     results.Add(new YouTubeVideoResult(
                         VideoId: item.Id,
                         Title: rawTitle,
-                        SearchTitle: searchTitle,
-                        Description: string.IsNullOrWhiteSpace(item.Snippet.Description)
-                            ? null
-                            : item.Snippet.Description.Trim(),
+                        SearchTitleCandidates: searchTitleCandidates,
+                        Description: description,
                         DurationSeconds: durationSeconds,
-                        ReleaseYear: titleYear ?? publishedDate?.Year,
+                        // Never use YouTube upload year (publishedDate.Year) as movie release year
+                        ReleaseYear: titleYear ?? descriptionYear,
                         PublishedDate: publishedDate,
                         EmbedUrl: $"https://www.youtube.com/embed/{item.Id}",
                         ThumbnailUrl: thumbnailUrl,
                         ChannelTitle: item.Snippet.ChannelTitle?.Trim(),
                         Tags: tags,
                         Embeddable: item.Status.Embeddable,
-                        License: item.Status.License
+                        License: item.Status.License,
+                        IsLikelyCompilation: isLikelyCompilation
                     ));
                 }
             }
@@ -289,38 +303,35 @@ namespace backend.Services
             }
         }
 
-        private static (string CleanTitle, int? Year) CleanYouTubeTitleForTmdb(string rawTitle)
+        private static bool DetectCompilation(string rawTitle, List<string> tags)
         {
-            var clean = rawTitle;
+            if (CompilationTitleRegex.IsMatch(rawTitle))
+                return true;
 
-            int? year = null;
-            var yearMatch = YearRegex.Match(clean);
-            if (yearMatch.Success && int.TryParse(yearMatch.Groups[1].Value, out var parsedYear) && parsedYear is >= 1888 and <= 2030)
-            {
-                year = parsedYear;
-            }
+            return tags.Any(t =>
+                t.Equals("compilation", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("mega compilation", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("cartoon compilation", StringComparison.OrdinalIgnoreCase) ||
+                t.Equals("marathon", StringComparison.OrdinalIgnoreCase));
+        }
 
-            //keep segment before pipe separator (e.g. "Movie Title (1968) | Full Movie HD | Free Classic")
-            if (clean.Contains('|'))
-            {
-                var beforePipe = clean.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .FirstOrDefault();
-                if (!string.IsNullOrWhiteSpace(beforePipe))
-                    clean = beforePipe;
-            }
+        private static int? ExtractReleaseYearFromDescription(string? description)
+        {
+            if (string.IsNullOrWhiteSpace(description))
+                return null;
 
-            clean = Regex.Replace(clean, @"#\S+", " ");
-            clean = Regex.Replace(clean, @"\[.*?\]", " ");
-            clean = Regex.Replace(clean, @"\(.*?\)", " ");
-            clean = Regex.Replace(
-                clean,
-                @"\b(full\s+(?:hd\s+|free\s+|classic\s+|horror\s+|action\s+|comedy\s+|sci-?fi\s+|drama\s+|animated\s+)?movie|free\s+movie|official\s+(?:teaser\s+)?trailer|teaser\s+trailer|trailer\s*#?\d*|public\s+domain|colorized|restored|remastered|english\s+subtitles?|eng\s+sub|4k|uhd|1080p|720p|hd)\b.*$",
-                string.Empty,
-                RegexOptions.IgnoreCase
-            );
-            clean = Regex.Replace(clean, @"\s+", " ").Trim(' ', '-', '–', '—', ':', '/', ',');
+            var snippet = description.Length <= 350 ? description : description[..350];
+            var match = DescriptionReleaseYearRegex.Match(snippet);
+            if (!match.Success)
+                return null;
 
-            return (string.IsNullOrWhiteSpace(clean) ? rawTitle : clean, year);
+            var yearText = match.Groups[1].Success ? match.Groups[1].Value
+                : match.Groups[2].Success ? match.Groups[2].Value
+                : match.Groups[3].Value;
+
+            return int.TryParse(yearText, out var parsed) && parsed is >= 1888 and <= 2030
+                ? parsed
+                : null;
         }
     }
 }

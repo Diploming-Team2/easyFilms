@@ -85,7 +85,8 @@ Both `MediaItems.ExternalId` and `Actors.ExternalId` have unique filtered indexe
 - **Canonical English Genres:** `Genre.Name` and `Genre.Slug` are stored in canonical English (mapped via `TmdbGenreMap` for all 19 movie + 8 TV TMDB genre IDs, and aligned in `AniListService.CanonicalGenreMap`, e.g., `Sci-Fi` -> `Science Fiction` / `science-fiction`). Frontend localizes genre names via `genre.slug`.
 - **Auto-classification (`ResolveMediaType`):** In `MovieImportService` and `SeriesImportService`, items with TMDB genre `animation` (or `defaultType == Cartoon`) are automatically saved as `Anime` if `Countries` contains `"Japan"` or `Tags` contains `"anime"`; otherwise `Cartoon`.
 - **Verification safety (`IsVerified`):** Batch imports default to `IsVerified = false`. Single imports set `IsVerified = markAsVerified && externalMetadataMatched` so items with no TMDB/AniList match are not accidentally marked verified.
-- **Per-item save isolation:** Batch loops call `SaveChangesAsync()` per item and run `_context.ChangeTracker.Clear()` inside `catch`, preventing one bad item from rolling back the batch or causing unique-index collisions on newly created `Genres` / `Actors`.
+- **Per-item save isolation & cross-source deduplication:** Batch loops call `SaveChangesAsync()` per item and run `_context.ChangeTracker.Clear()` inside `catch`, preventing one bad item from rolling back the batch or causing unique-index collisions on newly created `Genres` / `Actors`. In addition to unique `ExternalId` checks, both YouTube and Archive.org importers deduplicate by in-batch `TmdbId` and database `(Type, Title, ReleaseDate)` so the same TMDB movie/cartoon is never inserted multiple times across playlists or sources.
+- **Prioritized TMDB matching & sanity guards:** `TmdbService.ExtractPrioritizedMovieTitleCandidates` splits multi-part titles (`|`, ` - `) and searches specific titles before studio/franchise prefixes (e.g. `"1958 Noveltoon - Grateful Gus - tv print"` -> `"Grateful Gus"`, `"Looney tunes - Plane Dippy"` -> `"Plane Dippy"`), skipping bare studio fallbacks. `FindMovieDetailsByCandidatesAsync` scores candidates by normalized title similarity, year proximity (never using YouTube upload year), dynamic `Animation` genre requirement (`mediaType=Cartoon`/`Anime`), and a runtime compatibility guard across the top 4 candidates.
 - **Actor enrichment tracking (`Actor.LastEnrichedAt`):** Set to `DateTime.UtcNow` once TMDB/Wikidata enrichment succeeds without transient network errors, preventing repeated external calls for obscure actors with genuinely empty bios.
 
 ---
@@ -463,6 +464,7 @@ All endpoints under `/api/import/*` require an Admin JWT (`Authorization: Bearer
 - `license` (`string`, default `"any"`, allowed: `"any"`, `"creativeCommon"`, `"youtube"`)
 - `channelId` (`string?`, optional YouTube channel ID)
 - `requireTmdb` (`bool?`, defaults to `true` for `Movie`/`Cartoon`/`Anime`, `false` for `Trailer`/`Interview`)
+- `skipCompilations` (`bool?`, defaults to `true` for `Movie`/`Cartoon`/`Anime`, `false` for `Trailer`/`Interview` — skips YouTube compilation/marathon/best-moments videos)
 - `pageToken` (`string?`, returned in previous response for pagination)
 
 #### Batch Playlist — `POST /api/import/youtube/playlist` *(2 quota units/call)*
@@ -471,17 +473,21 @@ All endpoints under `/api/import/*` require an Admin JWT (`Authorization: Bearer
 - `count` (`int`, default `20`, range `1..50`)
 - `mediaType` (`string`, default `"Movie"`)
 - `requireTmdb` (`bool?`, optional)
+- `skipCompilations` (`bool?`, defaults to `true` for `Movie`/`Cartoon`/`Anime`)
 - `pageToken` (`string?`, optional)
 
 **Response (`200 OK` for search & playlist):**
 ```json
 {
-  "message": "Imported 8 YouTube item(s) (skipped: 7, failed: 0).",
+  "message": "Imported 8 YouTube item(s) (skipped: 7 [compilations: 4, duplicates: 1, noTmdbMatch: 2], failed: 0).",
   "nextPageToken": "CA8QAA",
   "summary": {
     "added": 8,
     "classifiedAsAnime": 0,
     "skipped": 7,
+    "skippedCompilations": 4,
+    "skippedDuplicates": 1,
+    "skippedNoTmdbMatch": 2,
     "failed": 0
   }
 }

@@ -1,19 +1,25 @@
 import { Link } from "react-router"
 import { useContinueWatching, useMyList } from "@/hooks/useMediaCatalog"
 import { useActors } from "@/hooks/useActors"
+import { useProfile } from "@/hooks/useUserProfile"
 import playIcon from '@/assets/profile/playIcon.svg'
 import plusIcon from '@/assets/profile/plusIcon.svg'
 import heartIcon from '@/assets/profile/heartIcon.svg'
 import AccordionItem from "../ui/AccordionItem"
+import { DeleteAccountModal } from "./DeleteAccountModal"
+import { LogoutModal } from "./LogoutModal"
 import { useState } from "react"
 import { getWatchProgress } from "@/utils/formatProgress"
 
 function ProfileOverviewTab() {
+  const { data: profile } = useProfile()
   const { data: continueWatching = [], isLoading: loadingHistory, isError: historyError, } = useContinueWatching()
   const { data: myList = [], isLoading: loadingMyList, isError: myListError, } = useMyList()
   const { data: favoriteActors = [], isLoading: loadingActors, isError: actorsError, } = useActors()
 
   const [openId, setOpenId] = useState<string | null>(null)
+  const [isLogoutOpen, setIsLogoutOpen] = useState(false)
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [language] = useState('Українська') //setLanguage
   const [subtitle] = useState('Українські') //setSubtitle
   const [quality] = useState('Авто') //setQuality
@@ -233,18 +239,27 @@ function ProfileOverviewTab() {
         <div className="flex gap-3 py-5">
           <button
             type="button"
+            onClick={() => setIsLogoutOpen(true)}
             className="flex h-12 w-42 items-center justify-center rounded-[10px] border border-fg text-fg text-[15px] font-bold hover:border-fg-muted"
           >
             Вийти з акаунта
           </button>
           <button
             type="button"
+            onClick={() => setIsDeleteOpen(true)}
             className="flex h-12 w-42 items-center justify-center rounded-[10px] border border-danger text-danger text-[15px] font-bold hover:border-fg-muted"
           >
             Видалити акаунт
           </button>
         </div>
       </section>
+
+      <LogoutModal open={isLogoutOpen} onOpenChange={setIsLogoutOpen} />
+      <DeleteAccountModal
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        userName={profile?.userName}
+      />
     </div>
   )
 }

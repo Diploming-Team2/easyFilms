@@ -46,6 +46,7 @@ namespace backend.Services
         {
             var docs = await _archiveService.SearchByCollectionAsync(collection, topic, count, page, sortBy);
             int added = 0, skipped = 0, failed = 0, classifiedAsAnime = 0;
+            var matchedTmdbIdsInBatch = new HashSet<int>();
 
             foreach (var doc in docs)
             {
@@ -73,9 +74,11 @@ namespace backend.Services
                     TmdbMovieResult? tmdb = null;
                     try
                     {
+                        var matchOptions = BuildTmdbMatchOptions(archiveMovie, defaultType);
                         tmdb = await _tmdbService.FindMovieDetailsAsync(
                             archiveMovie.Title,
-                            archiveMovie.ReleaseYear
+                            archiveMovie.ReleaseYear,
+                            matchOptions
                         );
                     }
                     catch (Exception ex)
@@ -87,6 +90,22 @@ namespace backend.Services
                     {
                         skipped++;
                         continue;
+                    }
+
+                    if (tmdb is not null)
+                    {
+                        if (!matchedTmdbIdsInBatch.Add(tmdb.TmdbId))
+                        {
+                            skipped++;
+                            continue;
+                        }
+
+                        var resolvedType = ResolveMediaType(tmdb, defaultType);
+                        if (await ExistsDuplicateMediaAsync(resolvedType, tmdb.Title, tmdb.ReleaseDate))
+                        {
+                            skipped++;
+                            continue;
+                        }
                     }
 
                     // 4. create and save MediaItem with genres & actors
@@ -136,7 +155,26 @@ namespace backend.Services
             }
             else
             {
-                tmdb = await _tmdbService.FindMovieDetailsAsync(archiveMovie.Title, archiveMovie.ReleaseYear);
+                var matchOptions = BuildTmdbMatchOptions(archiveMovie, defaultType);
+                tmdb = await _tmdbService.FindMovieDetailsAsync(
+                    archiveMovie.Title,
+                    archiveMovie.ReleaseYear,
+                    matchOptions
+                );
+            }
+
+            if (tmdb is not null)
+            {
+                var resolvedType = ResolveMediaType(tmdb, defaultType);
+                if (await ExistsDuplicateMediaAsync(resolvedType, tmdb.Title, tmdb.ReleaseDate))
+                {
+                    var yearSuffix = tmdb.ReleaseDate.HasValue ? $" ({tmdb.ReleaseDate.Value.Year})" : string.Empty;
+                    return new SingleImportResult(
+                        false,
+                        409,
+                        $"A {resolvedType.ToString().ToLowerInvariant()} titled '{tmdb.Title}'{yearSuffix} already exists in the database."
+                    );
+                }
             }
 
             //if tmdb not present then movie is not verified for safety reasons
@@ -267,6 +305,36 @@ namespace backend.Services
 
             _context.Actors.Add(actor);
             return actor;
+        }
+
+        private static TmdbMovieMatchOptions BuildTmdbMatchOptions(
+            ArchiveMovieResult archiveMovie,
+            MediaItem.MediaType defaultType)
+        {
+            var isAnimatedType = defaultType is MediaItem.MediaType.Cartoon or MediaItem.MediaType.Anime;
+            return new TmdbMovieMatchOptions(
+                ExpectedYear: archiveMovie.ReleaseYear,
+                VideoDurationSeconds: archiveMovie.DurationSeconds,
+                RequireAnimationGenre: isAnimatedType,
+                PreferAnimationGenre: isAnimatedType,
+                EnforceDurationCheck: true
+            );
+        }
+
+        private async Task<bool> ExistsDuplicateMediaAsync(
+            MediaItem.MediaType mediaType,
+            string title,
+            DateOnly? releaseDate)
+        {
+            if (string.IsNullOrWhiteSpace(title) || !releaseDate.HasValue)
+                return false;
+
+            var normalized = title.Trim().ToLower();
+            return await _context.MediaItems.AnyAsync(
+                m => m.Type == mediaType
+                    && m.ReleaseDate == releaseDate
+                    && m.Title.ToLower() == normalized
+            );
         }
 
         private static MediaItem.MediaType ResolveMediaType(

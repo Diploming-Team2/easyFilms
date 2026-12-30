@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import Breadcrumbs from '@/components/ui/Breadcrumbs'
 import Avatar from '@/components/ui/Avatar'
+import { EditProfileModal } from '@/components/profile/EditProfileModal'
 import { useProfile } from '@/hooks/useUserProfile'
 
 const tabs = [
@@ -13,6 +15,7 @@ const tabs = [
 
 function ProfileLayout() {
     const { data: profile } = useProfile()
+    const [isEditOpen, setIsEditOpen] = useState(false)
 
     const displayName = profile?.displayName?.trim() || null
     const userName = profile?.userName?.trim() || null
@@ -49,6 +52,7 @@ function ProfileLayout() {
                   </p>
                   <button
                       type="button"
+                      onClick={() => setIsEditOpen(true)}
                       className="flex h-12 w-48 items-center justify-center rounded-xl border border-line bg-surface text-xs font-bold text-fg transition-colors hover:border-fg-muted mt-4"
                     >
                       Редагувати профіль
@@ -78,6 +82,12 @@ function ProfileLayout() {
       <div className="mt-6">
         <Outlet />
       </div>
+
+      <EditProfileModal
+        open={isEditOpen}
+        onOpenChange={setIsEditOpen}
+        profile={profile}
+      />
     </div>
   )
 }

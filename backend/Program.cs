@@ -151,9 +151,9 @@ namespace backend
             
             var app = builder.Build();
 
-            //creates migration on startup, comment when unused
-            await using (var scope = app.Services.CreateAsyncScope())
+            if (app.Environment.IsDevelopment())
             {
+                await using var scope = app.Services.CreateAsyncScope();
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 await dbContext.Database.MigrateAsync();
             }

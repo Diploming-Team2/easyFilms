@@ -52,6 +52,19 @@ namespace backend.Infrastructure
                     }
                 ];
             }
+            else if (context.Type == typeof(ImportSingleYouTubeRequest))
+            {
+                concreteSchema.Examples =
+                [
+                    new JsonObject
+                    {
+                        ["videoUrlOrId"] = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                        ["mediaType"] = "Movie",
+                        ["tmdbId"] = null,
+                        ["markAsVerified"] = true
+                    }
+                ];
+            }
         }
     }
 }

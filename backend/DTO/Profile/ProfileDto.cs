@@ -4,10 +4,12 @@
     (
         Guid Id,
         string? UserName,
+        string? DisplayName,
         string? Email,
         bool EmailConfirmed,
         string? ProfilePictureUrl,
         DateTime AddedAt,
-        string Privilege
+        string Privilege,
+        bool HasPassword
     );
 }

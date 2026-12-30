@@ -4,7 +4,7 @@ import { useActors } from "@/hooks/useActors"
 import playIcon from '@/assets/profile/playIcon.svg'
 import plusIcon from '@/assets/profile/plusIcon.svg'
 import heartIcon from '@/assets/profile/heartIcon.svg'
-import AccordionItem from "../AccordionItem"
+import AccordionItem from "../ui/AccordionItem"
 import { useState } from "react"
 import { getWatchProgress } from "@/utils/formatProgress"
 

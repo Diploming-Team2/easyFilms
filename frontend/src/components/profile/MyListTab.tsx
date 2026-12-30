@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router"
-import AccordionItem from "../AccordionItem"
+import AccordionItem from "../ui/AccordionItem"
 import plusIcon from "@/assets/profile/plusIcon.svg"
 import { useMyList } from "@/hooks/useMediaCatalog"
 

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import AccordionItem from "../AccordionItem"
+import AccordionItem from "../ui/AccordionItem"
 
 function SettingsTab() {
     const [openId, setOpenId] = useState<string | null>(null)

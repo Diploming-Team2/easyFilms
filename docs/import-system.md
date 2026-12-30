@@ -9,6 +9,7 @@ This document explains how automated content importing and actor profile enrichm
 The importer separates **playable video sources** from **structured metadata sources**:
 
 - **Archive.org** supplies direct playable `.mp4` URLs (single files for movies/cartoons/anime films, or multi-`.mp4` packs for TV series) and fallback titles/descriptions/thumbnails.
+- **YouTube Data API v3** supplies embeddable YouTube URLs (`https://www.youtube.com/embed/{videoId}`) for free/public-domain/Creative Commons movies, cartoons, official trailers (`MediaType.Trailer`), and interviews (`MediaType.Interview`), paired with TMDB metadata when available.
 - **TMDB API v3** supplies primary metadata, posters/backdrops, age ratings, countries, genres, tags, cast/crew, TV seasons, and episode stills (`ThumbnailUrl`).
 - **AniList GraphQL API v2** supplies anime-specific metadata, wide banners (`BackdropUrl`), non-spoiler tags, and Japanese voice actors (`ActorRole.VoiceActor`) with full biographies and career years in a single GraphQL request.
 - **Wikidata SPARQL API + Wikipedia REST API** enrich TMDB actors with exact citizenship (`Nationality`), career start/end years (`StartOfCareer` / `EndOfCareer`), and fallback biographies for classic Archive.org actors.
@@ -21,6 +22,7 @@ flowchart LR
     IC --> MIS["MovieImportService"]
     IC --> AIS["AnimeImportService"]
     IC --> SIS["SeriesImportService"]
+    IC --> YIS["YouTubeImportService"]
     IC --> AES["ActorEnrichmentService"]
     AC -->|"Lazy enrich if LastEnrichedAt == null"| AES
 
@@ -33,12 +35,16 @@ flowchart LR
     SIS --> AO
     SIS --> TMDB
 
+    YIS --> YT["YouTubeService"]
+    YIS --> TMDB
+
     AES --> TMDB
     AES --> WD["WikidataService (SPARQL + Wikipedia)"]
 
     MIS --> DB[("PostgreSQL (AppDbContext)")]
     AIS --> DB
     SIS --> DB
+    YIS --> DB
     AES --> DB
 ```
 
@@ -49,6 +55,7 @@ flowchart LR
 | API | Base URL | Auth / Key | Rate Limit / Politeness | Used For |
 |---|---|---|---|---|
 | **Archive.org** | `https://archive.org/` | None (public) | Standard HTTP | Searching collections/topics (`advancedsearch.php`) and fetching `.mp4` file URLs (`metadata/{id}`) |
+| **YouTube Data API v3** | `https://www.googleapis.com/youtube/v3/` | API key (`YouTube:ApiKey` in User Secrets / env / AWS Secrets Manager) | 10,000 units/day (`search.list` = 100 units; `playlistItems.list` & batched `videos.list` = 1 unit each) | Embeddable movies, cartoons, trailers, and interviews via search, playlists, or single video URLs/IDs |
 | **TMDB API v3** | `https://api.themoviedb.org/3/` | Bearer token (`Tmdb:ReadAccessToken` in User Secrets / env / AWS Secrets Manager) | ~40 req/sec (batch actor enrich capped at 4 concurrent calls) | Movies, Cartoons, TV Series, TV Seasons/Episodes, Person profiles + `external_ids` + `combined_credits` |
 | **AniList GraphQL v2** | `https://graphql.anilist.co/` | None (public read-only) | ~30–90 req/min (reads `X-RateLimit-Remaining`, retries once on `429` with `Retry-After`) | Anime metadata, cover/banner art, tags, staff, Japanese voice actors (`VoiceActor`) |
 | **Wikidata SPARQL** | `https://query.wikidata.org/sparql` | None (requires custom `User-Agent` header) | Batched POST queries (up to 40 actors per request) | Exact `Nationality` (`P27`), `BirthDate` (`P569`), `DeathDate` (`P570`), `StartOfCareer` (`P2031`), `EndOfCareer` (`P2032`), Wikipedia article title |
@@ -66,6 +73,7 @@ Both `MediaItems.ExternalId` and `Actors.ExternalId` have unique filtered indexe
 | Entity | Content Type | `ExternalId` Format | Why |
 |---|---|---|---|
 | `MediaItem` | Single-file Movie / Cartoon / Anime | `{archiveIdentifier}` (e.g. `night_of_the_living_dead`) | 1 Archive.org page = 1 video file |
+| `MediaItem` | YouTube Movie / Trailer / Interview / Cartoon / Anime | `youtube:{videoId}` (e.g. `youtube:dQw4w9WgXcQ`) | Prevents duplicates per YouTube video; stores embed URL `https://www.youtube.com/embed/{videoId}` in `HlsPlaylistUrl` |
 | `MediaItem` | Episodic Anime (AniList matched) | `anilist:{aniListId}` (fallback `archive-anime:{id}`) | Multi-`.mp4` anime packs save with `Seasons` + `Episodes` (`HlsPlaylistUrl = null`) |
 | `MediaItem` | Episodic Series (TMDB matched) | `tmdb-tv:{tmdbTvId}` (e.g. `tmdb-tv:1396`) | Allows importing Season 1 and Season 2 from **different** Archive.org pages into the **same** `MediaItem` without creating duplicates |
 | `MediaItem` | Episodic Series (no TMDB match) | `archive-series:{archiveIdentifier}` | Fallback deduplication when TMDB lookup returns null |
@@ -163,8 +171,15 @@ All endpoints under `/api/import/*` require an Admin JWT (`Authorization: Bearer
 | `POST` | `/api/import/anime/single` | Import 1 anime by Archive.org URL/ID (+ optional `aniListId`) |
 | `POST` | `/api/import/series` | Batch import multi-episode series (Archive.org + TMDB TV) |
 | `POST` | `/api/import/series/single` | Import 1 series or append a season/episodes to an existing series |
+| `POST` | `/api/import/youtube/search` | Batch import embeddable videos from YouTube search (101 quota units/batch) |
+| `POST` | `/api/import/youtube/playlist` | Batch import embeddable videos from a YouTube playlist (2 quota units/batch) |
+| `POST` | `/api/import/youtube/single` | Import 1 YouTube video by URL or 11-char ID (1 quota unit) |
 | `POST` | `/api/import/actors/enrich` | Batch enrich TMDB actors (TMDB + Wikidata + Wikipedia) |
 | `POST` | `/api/import/actors/{id}/enrich` | Enrich / force-refresh 1 actor by `Guid` |
+| `GET` | `/api/Admin/media/unverified` | Paginated admin moderation queue with full `MediaItem` details & `CountsByType` |
+| `POST` | `/api/Admin/media/verify` | Bulk approve selected media items (`IsVerified = true`) |
+| `PATCH` | `/api/Admin/media/{id}/verify` | Single-item approve or unverify (`?isVerified=true\|false`) |
+| `POST` | `/api/Admin/media/bulk-delete` | Bulk delete selected unverified media items (`?onlyUnverified=true`) |
 | `GET` | `/api/Actors/{id}` *(public)* | Automatically triggers lazy enrichment on first visit if `LastEnrichedAt == null` |
 
 ---
@@ -435,12 +450,87 @@ All endpoints under `/api/import/*` require an Admin JWT (`Authorization: Bearer
 
 ---
 
+### 5.11 YouTube Data API v3 Import
+
+> **Frontend Player Note:** YouTube items store `https://www.youtube.com/embed/{videoId}` in `HlsPlaylistUrl`. On the watch page, render a responsive `<iframe>` (or `videojs-youtube`) when `hlsPlaylistUrl` points to `youtube.com/embed/`.
+
+#### Batch Search — `POST /api/import/youtube/search`
+**Query Parameters:**
+- `query` (`string`, default `"full movie public domain"`)
+- `count` (`int`, default `15`, range `1..50`)
+- `mediaType` (`string`, default `"Movie"`, allowed: `"Movie"`, `"Trailer"`, `"Interview"`, `"Cartoon"`, `"Anime"`)
+- `duration` (`string`, default `"long"`, allowed: `"any"`, `"short"`, `"medium"`, `"long"`)
+- `license` (`string`, default `"any"`, allowed: `"any"`, `"creativeCommon"`, `"youtube"`)
+- `channelId` (`string?`, optional YouTube channel ID)
+- `requireTmdb` (`bool?`, defaults to `true` for `Movie`/`Cartoon`/`Anime`, `false` for `Trailer`/`Interview`)
+- `pageToken` (`string?`, returned in previous response for pagination)
+
+#### Batch Playlist — `POST /api/import/youtube/playlist` *(2 quota units/call)*
+**Query Parameters:**
+- `playlistId` (`string`, required — full playlist URL or raw `PL...` ID)
+- `count` (`int`, default `20`, range `1..50`)
+- `mediaType` (`string`, default `"Movie"`)
+- `requireTmdb` (`bool?`, optional)
+- `pageToken` (`string?`, optional)
+
+**Response (`200 OK` for search & playlist):**
+```json
+{
+  "message": "Imported 8 YouTube item(s) (skipped: 7, failed: 0).",
+  "nextPageToken": "CA8QAA",
+  "summary": {
+    "added": 8,
+    "classifiedAsAnime": 0,
+    "skipped": 7,
+    "failed": 0
+  }
+}
+```
+
+#### Single Video — `POST /api/import/youtube/single` *(1 quota unit/call)*
+**Request Body:**
+```json
+{
+  "videoUrlOrId": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  "mediaType": "Movie",
+  "tmdbId": null,
+  "markAsVerified": true
+}
+```
+
+**Response (`201 Created`):**
+```json
+{
+  "message": "YouTube movie 'Night of the Living Dead' has been successfully imported.",
+  "mediaItemId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "title": "Night of the Living Dead",
+  "mediaType": "Movie",
+  "videoId": "dQw4w9WgXcQ",
+  "embedUrl": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+  "tmdbMatched": true
+}
+```
+
+---
+
+### 5.12 Media Verification Queue (`/api/Admin/media/*`)
+
+Batch-imported media enters with `IsVerified = false` and is hidden from non-admin `GET /api/Media` responses until approved.
+
+- `GET /api/Admin/media/unverified?search=...&type=Movie&page=1&pageSize=20` — returns `{ items, totalCount, page, pageSize, countsByType }` where each item includes all `MediaItem` fields, computed `sourceUrl`, `genres`, `actors`, and ordered `seasons` / `episodes`.
+- `POST /api/Admin/media/verify` — body `{ "mediaItemIds": ["..."] }`, bulk-sets `IsVerified = true`.
+- `PATCH /api/Admin/media/{id}/verify?isVerified=true` — approves or unverifies a single item.
+- `POST /api/Admin/media/bulk-delete?onlyUnverified=true` — body `{ "mediaItemIds": ["..."] }`, bulk-deletes selected unverified items (skips already-verified items by default for safety).
+
+---
+
 ## 6. Setup & Quick Testing Checklist for Developers
 
-1. **Configure TMDB token** (required for Movies, Cartoons, Series, and TMDB Actor Enrichment; AniList, Archive.org, Wikidata, and Wikipedia need no keys):
+1. **Configure API secrets** (TMDB is required for Movies/Cartoons/Series/Actor enrichment; YouTube key is required only for `/api/import/youtube/*`; Archive.org, AniList, Wikidata, and Wikipedia need no keys):
    ```powershell
    cd backend
    dotnet user-secrets set "Tmdb:ReadAccessToken" "<YOUR_TMDB_V4_READ_ACCESS_TOKEN>"
+   dotnet user-secrets set "YouTube:ApiKey" "<YOUR_YOUTUBE_DATA_API_V3_KEY>"
    ```
 2. **Start database & backend** (`docker compose up -d`, then run `backend` — EF Core migrations including `AddActorLastEnrichedAt` apply automatically on startup).
 3. **Authenticate in Swagger** as Admin (`POST /api/Auth/login` -> click **Authorize** -> paste JWT).

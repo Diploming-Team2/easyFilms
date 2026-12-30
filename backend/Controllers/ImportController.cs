@@ -15,17 +15,20 @@ namespace backend.Controllers
         private readonly AnimeImportService _animeImportService;
         private readonly SeriesImportService _seriesImportService;
         private readonly ActorEnrichmentService _actorEnrichmentService;
+        private readonly YouTubeImportService _youTubeImportService;
 
         public ImportController(
             MovieImportService importService,
             AnimeImportService animeImportService,
             SeriesImportService seriesImportService,
-            ActorEnrichmentService actorEnrichmentService)
+            ActorEnrichmentService actorEnrichmentService,
+            YouTubeImportService youTubeImportService)
         {
             _importService = importService;
             _animeImportService = animeImportService;
             _seriesImportService = seriesImportService;
             _actorEnrichmentService = actorEnrichmentService;
+            _youTubeImportService = youTubeImportService;
         }
 
         [HttpPost("movies")]
@@ -329,6 +332,152 @@ namespace backend.Controllers
                 updated = result.Updated,
                 tmdbMatched = result.TmdbMatched,
                 wikidataMatched = result.WikidataMatched
+            });
+        }
+
+        [HttpPost("youtube/search")]
+        public async Task<IActionResult> ImportYouTubeSearch(
+            [FromQuery] string query = "full movie public domain",
+            [FromQuery] int count = 15,
+            [FromQuery] string mediaType = "Movie",
+            [FromQuery] string duration = "long",
+            [FromQuery] string license = "any",
+            [FromQuery] string? channelId = null,
+            [FromQuery] bool? requireTmdb = null,
+            [FromQuery] string? pageToken = null,
+            CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                return BadRequest("The query parameter cannot be empty.");
+
+            if (count is < 1 or > 50)
+                return BadRequest("The count parameter must be between 1 and 50.");
+
+            if (!Enum.TryParse<MediaItem.MediaType>(mediaType, ignoreCase: true, out var parsedType))
+                return BadRequest($"Invalid mediaType '{mediaType}'.");
+
+            var allowedDurations = new[] { "any", "short", "medium", "long" };
+            var normalizedDuration = duration.Trim().ToLowerInvariant();
+            if (!allowedDurations.Contains(normalizedDuration))
+                return BadRequest("Invalid duration. Allowed values: 'any', 'short', 'medium', 'long'.");
+
+            var normalizedLicense = license.Trim();
+            if (normalizedLicense.Equals("creativecommon", StringComparison.OrdinalIgnoreCase))
+                normalizedLicense = "creativeCommon";
+            else if (normalizedLicense.Equals("any", StringComparison.OrdinalIgnoreCase))
+                normalizedLicense = "any";
+            else if (normalizedLicense.Equals("youtube", StringComparison.OrdinalIgnoreCase))
+                normalizedLicense = "youtube";
+            else
+                return BadRequest("Invalid license. Allowed values: 'any', 'creativeCommon', 'youtube'.");
+
+            var shouldRequireTmdb = requireTmdb
+                ?? parsedType is not (MediaItem.MediaType.Trailer or MediaItem.MediaType.Interview);
+
+            var result = await _youTubeImportService.ImportFromSearchAsync(
+                query: query,
+                count: count,
+                defaultType: parsedType,
+                duration: normalizedDuration,
+                license: normalizedLicense,
+                channelId: channelId,
+                requireTmdb: shouldRequireTmdb,
+                pageToken: pageToken,
+                ct: ct
+            );
+
+            if (!result.Success)
+                return StatusCode(result.StatusCode, new { message = result.Message });
+
+            return Ok(new
+            {
+                message = result.Message,
+                nextPageToken = result.NextPageToken,
+                summary = new
+                {
+                    added = result.Added,
+                    classifiedAsAnime = result.ClassifiedAsAnime,
+                    skipped = result.Skipped,
+                    failed = result.Failed
+                }
+            });
+        }
+
+        [HttpPost("youtube/playlist")]
+        public async Task<IActionResult> ImportYouTubePlaylist(
+            [FromQuery] string playlistId,
+            [FromQuery] int count = 20,
+            [FromQuery] string mediaType = "Movie",
+            [FromQuery] bool? requireTmdb = null,
+            [FromQuery] string? pageToken = null,
+            CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(playlistId))
+                return BadRequest("The playlistId parameter is required.");
+
+            if (count is < 1 or > 50)
+                return BadRequest("The count parameter must be between 1 and 50.");
+
+            if (!Enum.TryParse<MediaItem.MediaType>(mediaType, ignoreCase: true, out var parsedType))
+                return BadRequest($"Invalid mediaType '{mediaType}'.");
+
+            var shouldRequireTmdb = requireTmdb
+                ?? parsedType is not (MediaItem.MediaType.Trailer or MediaItem.MediaType.Interview);
+
+            var result = await _youTubeImportService.ImportFromPlaylistAsync(
+                playlistUrlOrId: playlistId,
+                count: count,
+                defaultType: parsedType,
+                requireTmdb: shouldRequireTmdb,
+                pageToken: pageToken,
+                ct: ct
+            );
+
+            if (!result.Success)
+                return StatusCode(result.StatusCode, new { message = result.Message });
+
+            return Ok(new
+            {
+                message = result.Message,
+                nextPageToken = result.NextPageToken,
+                summary = new
+                {
+                    added = result.Added,
+                    classifiedAsAnime = result.ClassifiedAsAnime,
+                    skipped = result.Skipped,
+                    failed = result.Failed
+                }
+            });
+        }
+
+        [HttpPost("youtube/single")]
+        public async Task<IActionResult> ImportSingleYouTube(
+            [FromBody] ImportSingleYouTubeRequest request,
+            CancellationToken ct = default)
+        {
+            if (!Enum.TryParse<MediaItem.MediaType>(request.MediaType, ignoreCase: true, out var parsedType))
+                return BadRequest($"Invalid mediaType '{request.MediaType}'.");
+
+            var result = await _youTubeImportService.ImportSingleVideoAsync(
+                videoUrlOrId: request.VideoUrlOrId,
+                defaultType: parsedType,
+                tmdbId: request.TmdbId,
+                markAsVerified: request.MarkAsVerified,
+                ct: ct
+            );
+
+            if (!result.Success)
+                return StatusCode(result.StatusCode, new { message = result.Message });
+
+            return StatusCode(result.StatusCode, new
+            {
+                message = result.Message,
+                mediaItemId = result.MediaItemId,
+                title = result.Title,
+                mediaType = result.MediaType,
+                videoId = result.VideoId,
+                embedUrl = result.EmbedUrl,
+                tmdbMatched = result.TmdbMatched
             });
         }
     }

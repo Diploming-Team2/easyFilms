@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router"
-import AccordionItem from "../AccordionItem"
+import AccordionItem from "../ui/AccordionItem"
 import heartIcon from "@/assets/profile/heartIcon.svg"
 import { useActors } from "@/hooks/useActors"
 import { ACTOR_ROLE_LABELS } from "@/utils/actorRoles"

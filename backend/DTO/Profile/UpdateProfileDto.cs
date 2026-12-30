@@ -2,7 +2,7 @@
 {
     public record UpdateProfileDto
     (
-        //string? DisplayName, //implement later
+        string? DisplayName,
         string? UserName,
         string? ProfilePictureUrl
     );

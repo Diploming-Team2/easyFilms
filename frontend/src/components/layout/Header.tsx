@@ -6,7 +6,7 @@ import aiAssistantIcon from '@/assets/aiAssistantIcon.svg'
 import profileIcon from '@/assets/profileIcon.svg'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useProfile } from '@/hooks/useUserProfile'
-import Avatar from '@/components/Avatar'
+import Avatar from '@/components/ui/Avatar'
 
 const navLinks = [
   { label: 'Фільми', to: '/movies' },
@@ -23,7 +23,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-bg/95 backdrop-blur">
       <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-4 px-6">
-        {/* Left: Logo + Search + Watch Party */}
+        {/* Logo + Search + Watch Party */}
         <div className="flex items-center gap-6">
           <Link to="/" aria-label="На головну" className="shrink-0">
             <img src={logo} alt="easyFilms" width={48} height={35} />
@@ -46,7 +46,7 @@ function Header() {
           </Link>
         </div>
 
-        {/* Center: Category Pill */}
+        {/* Category Pill */}
         <nav className="hidden items-center gap-1 rounded-full border border-line bg-surface px-2 py-1.5 lg:flex">
           {navLinks.map((item) => (
             <Link
@@ -59,7 +59,7 @@ function Header() {
           ))}
         </nav>
 
-        {/* Right: AI Assistant + Language + Profile */}
+        {/* AI Assistant + Language + Profile */}
         <div className="flex items-center gap-3">
           <Link
             to="/ai-assistant"
@@ -78,7 +78,7 @@ function Header() {
 
           <Link to={token ? '/profile' : '/login'} aria-label={token ? 'Профіль' : 'Увійти'}>
             {token ? (
-            <Avatar src={profile?.ProfilePictureUrl} name={profile?.displayName ?? profile?.userName} size="md" />
+            <Avatar src={profile?.profilePictureUrl} name={profile?.displayName ?? profile?.userName} size="md" />
           ) : (
             <div className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-fg transition-colors hover:border-fg-muted">
               <img src={profileIcon} alt="Профіль" width={20} height={20} />

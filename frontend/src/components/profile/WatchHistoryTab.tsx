@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router"
-import AccordionItem from "../AccordionItem"
+import AccordionItem from "../ui/AccordionItem"
 import playIcon from "@/assets/profile/playIcon.svg"
 import { useContinueWatching } from "@/hooks/useMediaCatalog"
 import { getWatchProgress } from "@/utils/formatProgress"

@@ -137,10 +137,17 @@ namespace backend
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             });
 
+            builder.Services.AddHttpClient<YouTubeService>(client =>
+            {
+                client.BaseAddress = new Uri("https://www.googleapis.com/youtube/v3/");
+                client.Timeout = TimeSpan.FromSeconds(15);
+            });
+
             builder.Services.AddScoped<MovieImportService>(); //and cartoons
             builder.Services.AddScoped<AnimeImportService>();
             builder.Services.AddScoped<SeriesImportService>();
             builder.Services.AddScoped<ActorEnrichmentService>();
+            builder.Services.AddScoped<YouTubeImportService>();
             
             var app = builder.Build();
 

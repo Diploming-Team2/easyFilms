@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
-import Breadcrumbs from '@/components/Breadcrumbs'
-import Avatar from '@/components/Avatar'
+import Breadcrumbs from '@/components/ui/Breadcrumbs'
+import Avatar from '@/components/ui/Avatar'
 import { useProfile } from '@/hooks/useUserProfile'
 
 const tabs = [
@@ -13,7 +13,17 @@ const tabs = [
 
 function ProfileLayout() {
     const { data: profile } = useProfile()
-    const name = profile?.displayName ?? profile?.userName
+
+    const displayName = profile?.displayName?.trim() || null
+    const userName = profile?.userName?.trim() || null
+    const email = profile?.email?.trim() || null
+    const primaryName = displayName ?? userName
+
+    const showSecondaryUserName =
+      displayName !== null &&
+      userName !== null &&
+      userName.toLowerCase() !== email?.toLowerCase()
+
   return (
     <div className="mx-auto px-6 py-4">
          <div className="mx-auto px-6">
@@ -24,24 +34,25 @@ function ProfileLayout() {
                 ]}
             />
             <div className="flex items-center gap-8 mt-10">
-                <Avatar src={profile?.ProfilePictureUrl} name={name} size="lg" />
+              <Avatar src={profile?.profilePictureUrl} name={primaryName ?? undefined} size="lg" />
                 <div>
-                  {name ? (
-                    <h1 className="text-3xl font-bold text-fg mt-8">{name}</h1>
-                  ) : (
-                    <h1 className="text-3xl font-bold text-fg mt-8">[Ім'я користувача]</h1>
-                  )}
-                    {profile?.email ? (
-                      <p className="mt-2 text-sm text-fg-muted">{profile.email}</p>
-                    ) : (
-                      <p className="mt-2 text-sm text-fg-muted">name@example.com</p>
+                  <h1 className="text-3xl font-bold text-fg mt-8">
+                    {primaryName ?? "[Ім'я користувача]"}
+                  </h1>
+                  <p className="mt-2 text-sm text-fg-muted">
+                    {email ?? 'name@example.com'}
+                    {showSecondaryUserName && (
+                      <>
+                        {' · '}@{userName}
+                      </>
                     )}
-                    <button
-                        type="button"
-                        className="flex h-12 w-48 items-center justify-center rounded-xl border border-line bg-surface text-xs font-bold text-fg transition-colors hover:border-fg-muted mt-4"
+                  </p>
+                  <button
+                      type="button"
+                      className="flex h-12 w-48 items-center justify-center rounded-xl border border-line bg-surface text-xs font-bold text-fg transition-colors hover:border-fg-muted mt-4"
                     >
-                        Редагувати профіль
-                    </button>
+                      Редагувати профіль
+                  </button>
                 </div>
             </div>
         </div>

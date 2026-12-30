@@ -14,6 +14,11 @@ RUN npm ci
 # Copy the rest of the source code
 COPY /frontend/ .
 
+# Google OAuth Client ID is embedded into the JS bundle at build time (Vite reads VITE_* vars).
+# Passed from CI with --build-arg; it is public (visible in the browser), not a secret.
+ARG VITE_GOOGLE_CLIENT_ID
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
+
 # Build the production bundle
 RUN npm run build
 

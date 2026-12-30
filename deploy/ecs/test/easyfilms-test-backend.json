@@ -29,6 +29,14 @@
         {
          "name": "ConnectionStrings__DefaultConnection",
          "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:easyfilms/test/db-app-tn6qVZ"
+        },
+        {
+         "name": "Tmdb__ReadAccessToken",
+         "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:easyfilms/test/tmdb-token-n19B7D"
+        },
+        {
+         "name": "YouTube__ApiKey",
+         "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:easyfilms/test/youtube-api-key-108doV"
         }
       ],
       "environmentFiles": [],

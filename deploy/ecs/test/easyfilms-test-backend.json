@@ -25,6 +25,10 @@
         {
          "name": "Jwt__Key",
          "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:easyfilms/test/jwt-key-ic6Cfr"
+        },
+        {
+         "name": "ConnectionStrings__DefaultConnection",
+         "valueFrom": "arn:aws:secretsmanager:eu-north-1:${AWS_ACCOUNT_ID}:secret:easyfilms/test/db-app-tn6qVZ"
         }
       ],
       "environmentFiles": [],

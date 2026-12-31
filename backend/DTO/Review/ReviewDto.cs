@@ -6,6 +6,7 @@
         Guid MediaItemId,
         Guid UserId,
         string? UserName,
+        string? DisplayName,
         string? UserProfilePictureUrl,
         string Text,
         DateTime CreatedAt

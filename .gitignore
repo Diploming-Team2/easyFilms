@@ -29,6 +29,8 @@ dist-ssr/
 .vscode/*
 !.vscode/extensions.json
 .idea/
+/session-state/files
+GEMINI.md
 .DS_Store
 *.suo
 *.ntvs*
@@ -39,5 +41,3 @@ dist-ssr/
 # Private keys and certificates
 *.pem
 *.key
-/session-state/files
-GEMINI.md

@@ -32,6 +32,7 @@ namespace backend
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(options =>
             {
+                options.SchemaFilter<ImportRequestSchemaFilter>();
                 options.AddSecurityDefinition("bearer", new OpenApiSecurityScheme
                 {
                     Type = SecuritySchemeType.Http,
@@ -129,14 +130,30 @@ namespace backend
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("easyFilms/1.0 (https://github.com/easyFilms; academic-project)");
             });
 
-            builder.Services.AddScoped<MovieImportService>();
+            builder.Services.AddHttpClient<AniListService>(client =>
+            {
+                client.BaseAddress = new Uri("https://graphql.anilist.co/");
+                client.Timeout = TimeSpan.FromSeconds(15);
+                client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            });
+
+            builder.Services.AddHttpClient<YouTubeService>(client =>
+            {
+                client.BaseAddress = new Uri("https://www.googleapis.com/youtube/v3/");
+                client.Timeout = TimeSpan.FromSeconds(15);
+            });
+
+            builder.Services.AddScoped<MovieImportService>(); //and cartoons
+            builder.Services.AddScoped<AnimeImportService>();
+            builder.Services.AddScoped<SeriesImportService>();
             builder.Services.AddScoped<ActorEnrichmentService>();
+            builder.Services.AddScoped<YouTubeImportService>();
             
             var app = builder.Build();
 
-            //creates migration on startup, comment when unused
-            await using (var scope = app.Services.CreateAsyncScope())
+            if (app.Environment.IsDevelopment())
             {
+                await using var scope = app.Services.CreateAsyncScope();
                 var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 await dbContext.Database.MigrateAsync();
             }

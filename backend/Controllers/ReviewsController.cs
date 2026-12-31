@@ -38,6 +38,7 @@ namespace backend.Controllers
                     r.MediaItemId,
                     r.UserId,
                     r.User.UserName,
+                    r.User.DisplayName,
                     r.User.ProfilePictureUrl,
                     r.Text,
                     r.CreatedAt
@@ -84,7 +85,7 @@ namespace backend.Controllers
 
             var user = await _context.Users
                 .Where(u => u.Id == userId.Value)
-                .Select(u => new { u.UserName, u.ProfilePictureUrl })
+                .Select(u => new { u.UserName, u.DisplayName, u.ProfilePictureUrl })
                 .FirstOrDefaultAsync();
 
             var resultDto = new ReviewDto
@@ -93,6 +94,7 @@ namespace backend.Controllers
                 review.MediaItemId,
                 review.UserId,
                 user?.UserName,
+                user?.DisplayName,
                 user?.ProfilePictureUrl,
                 review.Text,
                 review.CreatedAt

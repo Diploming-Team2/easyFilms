@@ -26,6 +26,15 @@ namespace backend.Controllers
         {
             var query = _context.MediaItems.AsQueryable();
 
+            if (User.IsInRole("Admin") && filter.IsVerified.HasValue)
+            {
+                query = query.Where(m => m.IsVerified == filter.IsVerified.Value);
+            }
+            else
+            {
+                query = query.Where(m => m.IsVerified);
+            }
+
             if (!string.IsNullOrWhiteSpace(filter.Title))
             {
                 var pattern = $"%{filter.Title.Trim()}%";
@@ -117,8 +126,10 @@ namespace backend.Controllers
         [HttpGet("card-details/{id}")]
         public async Task<ActionResult<MediaCardDto>> GetMediaCard(Guid id)
         {
+            var isAdmin = User.IsInRole("Admin");
+
             var mediaCard = await _context.MediaItems
-                .Where(m => m.Id == id)
+                .Where(m => m.Id == id && (isAdmin || m.IsVerified))
                 .Select(m => new MediaCardDto
                 (
                     m.Id,
@@ -146,8 +157,10 @@ namespace backend.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<MediaDetailsDto>> GetMediaDetails(Guid id)
         {
+            var isAdmin = User.IsInRole("Admin");
+
             var mediaDetails = await _context.MediaItems
-                .Where(m => m.Id == id)
+                .Where(m => m.Id == id && (isAdmin || m.IsVerified))
                 .Select(m => new MediaDetailsDto
                 (
                     m.Id,
@@ -284,6 +297,7 @@ namespace backend.Controllers
                 AgeRating = createMediaDto.AgeRating?.Trim(),
                 Countries = CleanList(createMediaDto.Countries),
                 Tags = CleanList(createMediaDto.Tags),
+                IsVerified = true,
                 Genres = genres,
                 Actors = actors
             };

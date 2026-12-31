@@ -165,6 +165,7 @@ namespace backend.Controllers
                 user = new ApplicationUser
                 {
                     UserName = payload.Email,
+                    DisplayName = string.IsNullOrWhiteSpace(payload.Name) ? null : payload.Name.Trim(),
                     Email = payload.Email,
                     EmailConfirmed = true,
                     Privilege = ApplicationUser.UserPrivilege.User
@@ -248,6 +249,8 @@ namespace backend.Controllers
             return new UserDto
             {
                 Id = user.Id,
+                UserName = user.UserName,
+                DisplayName = user.DisplayName,
                 Email = user.Email!,
                 Role = user.Privilege.ToString()
             };

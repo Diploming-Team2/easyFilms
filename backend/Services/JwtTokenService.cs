@@ -52,6 +52,8 @@ namespace backend.Services
                 User = new UserDto
                 {
                     Id = user.Id,
+                    UserName = user.UserName,
+                    DisplayName = user.DisplayName,
                     Email = user.Email!,
                     Role = role
                 }

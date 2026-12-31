@@ -248,10 +248,30 @@ namespace backend.Services
             sb.AppendLine("    ?nationality rdfs:label ?nationalityLabel .");
             sb.AppendLine("    FILTER(LANG(?nationalityLabel) = \"en\")");
             sb.AppendLine("  }");
-            sb.AppendLine("  OPTIONAL { ?item wdt:P569 ?birthDate . }");
-            sb.AppendLine("  OPTIONAL { ?item wdt:P570 ?deathDate . }");
-            sb.AppendLine("  OPTIONAL { ?item wdt:P2031 ?startWork . }");
-            sb.AppendLine("  OPTIONAL { ?item wdt:P2032 ?endWork . }");
+            sb.AppendLine("  OPTIONAL {");
+            sb.AppendLine("    ?item p:P569 ?birthStmt .");
+            sb.AppendLine("    ?birthStmt a wikibase:BestRank ; psv:P569 ?birthNode .");
+            sb.AppendLine("    ?birthNode wikibase:timeValue ?birthDate ; wikibase:timePrecision ?birthPrecision .");
+            sb.AppendLine("    FILTER(?birthPrecision >= 9)");
+            sb.AppendLine("  }");
+            sb.AppendLine("  OPTIONAL {");
+            sb.AppendLine("    ?item p:P570 ?deathStmt .");
+            sb.AppendLine("    ?deathStmt a wikibase:BestRank ; psv:P570 ?deathNode .");
+            sb.AppendLine("    ?deathNode wikibase:timeValue ?deathDate ; wikibase:timePrecision ?deathPrecision .");
+            sb.AppendLine("    FILTER(?deathPrecision >= 9)");
+            sb.AppendLine("  }");
+            sb.AppendLine("  OPTIONAL {");
+            sb.AppendLine("    ?item p:P2031 ?startStmt .");
+            sb.AppendLine("    ?startStmt a wikibase:BestRank ; psv:P2031 ?startNode .");
+            sb.AppendLine("    ?startNode wikibase:timeValue ?startWork ; wikibase:timePrecision ?startPrecision .");
+            sb.AppendLine("    FILTER(?startPrecision >= 9)");
+            sb.AppendLine("  }");
+            sb.AppendLine("  OPTIONAL {");
+            sb.AppendLine("    ?item p:P2032 ?endStmt .");
+            sb.AppendLine("    ?endStmt a wikibase:BestRank ; psv:P2032 ?endNode .");
+            sb.AppendLine("    ?endNode wikibase:timeValue ?endWork ; wikibase:timePrecision ?endPrecision .");
+            sb.AppendLine("    FILTER(?endPrecision >= 9)");
+            sb.AppendLine("  }");
             sb.AppendLine("  OPTIONAL {");
             sb.AppendLine("    ?item schema:description ?description .");
             sb.AppendLine("    FILTER(LANG(?description) = \"en\")");
@@ -310,9 +330,23 @@ namespace backend.Services
         }
 
         private static string NormalizeCountryLabel(string label) =>
-            label.Equals("United States of America", StringComparison.OrdinalIgnoreCase)
-                ? "United States"
-                : label;
+            label.Trim().ToLowerInvariant() switch
+            {
+                "united states of america" or "usa" => "United States",
+                "united kingdom of great britain and ireland"
+                    or "kingdom of great britain"
+                    or "great britain" => "United Kingdom",
+                "kingdom of italy" or "italian social republic" => "Italy",
+                "kingdom of the netherlands" => "Netherlands",
+                "state of malta" or "crown colony of malta" => "Malta",
+                "dominion of india" or "british raj" => "India",
+                "empire of japan" => "Japan",
+                "republic of ireland" => "Ireland",
+                "german empire" or "weimar republic" or "nazi germany" or "west germany" or "east germany" => "Germany",
+                "french third republic" or "french fourth republic" => "France",
+                "russian empire" => "Russia",
+                _ => label.Trim()
+            };
 
         private sealed class MutableWikidataPerson(string wikidataId)
         {

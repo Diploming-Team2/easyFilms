@@ -12,6 +12,7 @@
         string? Country = null,
         string? AgeRating = null,
         string? Tag = null,
+        bool? IsVerified = null,
         int Page = 1,
         int PageSize = 20
     );

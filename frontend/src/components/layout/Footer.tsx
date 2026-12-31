@@ -3,53 +3,84 @@ import logo from '@/assets/logo.svg'
 import youtube from '@/assets/youtube.svg'
 import telegram from '@/assets/telegram.svg'
 import instagram from '@/assets/instagram.svg'
+import { sections } from '@/lib/sections'
+
+const columns = [
+  { title: 'Розділи', links: sections },
+  {
+    title: 'Сервіс',
+    links: [
+      { label: 'Пошук', to: '/search' },
+      { label: 'Спільний перегляд', to: '/watch-party' },
+      { label: 'ШІ-помічник', to: '/ai-assistant' },
+      { label: 'Тарифи', to: '/plans' },
+    ],
+  },
+  {
+    title: 'Підтримка',
+    links: [
+      { label: 'Центр допомоги', to: '/help' },
+      { label: 'Зв’язатися з нами', to: '/contact' },
+      { label: 'Умови використання', to: '/terms' },
+      { label: 'Політика конфіденційності', to: '/privacy' },
+    ],
+  },
+]
 
 function Footer() {
   return (
     <footer className="border-t border-line bg-surface">
-      <div className="mx-auto px-10 mt-12">
-        <div className="flex flex-col justify-between gap-8 md:flex-row">
+      <div className="mx-auto px-4 pt-[27px] lg:px-10 lg:pt-12">
+        <div className="lg:flex lg:justify-between lg:gap-8">
           {/* brand */}
-          <div className="max-w-[350px]">
+          <div className="lg:max-w-[350px]">
             <Link to="/" aria-label="На головну">
-              <img src={logo} alt="easyFilms" width={48} height={35} />
+              <img src={logo} alt="easyFilms" width={48} height={35} className="w-[54px] lg:w-12" />
             </Link>
-            <p className="mt-3 text-sm leading-6 text-fg-secondary">
+            <p className="mt-3 text-[13px] leading-[1.5] text-fg-subtle lg:text-sm lg:leading-6 lg:text-fg-secondary">
               Фільми, серіали, мультфільми та аніме в одному місці. Дивіться разом із друзями та питайте ШІ-помічника, що подивитися далі.
             </p>
           </div>
 
+          <div className="mt-[30px] border-t border-line lg:hidden">
+            {columns.map((column) => (
+              <details key={column.title} className="group border-b border-line">
+                <summary className="flex h-[51px] cursor-pointer items-center justify-between pr-1 text-[15px] font-bold text-fg [&::-webkit-details-marker]:hidden">
+                  {column.title}
+                  <span aria-hidden="true" className="text-xl font-normal text-fg-subtle group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <div className="flex flex-col pb-3 text-sm">
+                  {column.links.map((link) => (
+                    <Link key={link.to} to={link.to} className="py-2 text-fg-subtle hover:text-fg">
+                      {link.label}
+                    </Link>
+                  ))}
+                </div>
+              </details>
+            ))}
+          </div>
+
           {/* navigation columns */}
-          <div className="flex flex-1 gap-50 text-sm ml-10">
-            <div className="flex flex-col gap-3">
-              <p className="font-bold text-fg">Розділи</p>
-              <Link to="/movies" className="text-fg-secondary hover:text-fg mt-1">Фільми</Link>
-              <Link to="/series" className="text-fg-secondary hover:text-fg">Серіали</Link>
-              <Link to="/cartoons" className="text-fg-secondary hover:text-fg">Мультфільми</Link>
-              <Link to="/anime" className="text-fg-secondary hover:text-fg">Аніме</Link>
-              <Link to="/actors" className="text-fg-secondary hover:text-fg">Актори</Link>
-            </div>
-            <div className="flex flex-col gap-3">
-              <p className="font-bold text-fg">Сервіс</p>
-              <Link to="/search" className="text-fg-secondary hover:text-fg mt-1">Пошук</Link>
-              <Link to="/watch-party" className="text-fg-secondary hover:text-fg">Спільний перегляд</Link>
-              <Link to="/ai-assistant" className="text-fg-secondary hover:text-fg">ШІ-помічник</Link>
-              <Link to="/plans" className="text-fg-secondary hover:text-fg">Тарифи</Link>
-            </div>
-            <div className="flex flex-col gap-3">
-              <p className="font-bold text-fg">Підтримка</p>
-              <Link to="/help" className="text-fg-secondary hover:text-fg mt-1">Центр допомоги</Link>
-              <Link to="/contact" className="text-fg-secondary hover:text-fg">Зв’язатися з нами</Link>
-              <Link to="/terms" className="text-fg-secondary hover:text-fg">Умови використання</Link>
-              <Link to="/privacy" className="text-fg-secondary hover:text-fg">Політика конфіденційності</Link>
-            </div>
+          <div className="ml-10 hidden flex-1 gap-50 text-sm lg:flex">
+            {columns.map((column) => (
+              <div key={column.title} className="flex flex-col gap-3">
+                <p className="mb-1 font-bold text-fg">{column.title}</p>
+                {column.links.map((link) => (
+                  <Link key={link.to} to={link.to} className="text-fg-secondary hover:text-fg">
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="mt-10 border-t border-line">
-          <div className='py-5 flex items-center justify-between text-sm text-fg-muted'>
+        <div className="border-line lg:mt-10 lg:border-t">
+          <div className="flex items-center justify-between py-5 text-xs text-fg-subtle lg:text-sm lg:text-fg-muted">
             © {new Date().getFullYear()} easyFilms. Усі права захищено.
-            <div className="flex items-center gap-4">
+            <div className="hidden items-center gap-4 lg:flex">
               <img src={youtube} alt="youtube" width={50} height={50} />
               <img src={telegram} alt="telegram" width={50} height={50} />
               <img src={instagram} alt="instagram" width={50} height={50} />

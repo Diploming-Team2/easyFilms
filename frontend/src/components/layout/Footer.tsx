@@ -29,7 +29,7 @@ const columns = [
 
 function Footer() {
   return (
-    <footer className="border-t border-line bg-surface">
+    <footer className="border-t border-line bg-field lg:bg-surface">
       <div className="mx-auto px-4 pt-[27px] lg:px-10 lg:pt-12">
         <div className="lg:flex lg:justify-between lg:gap-8">
           {/* brand */}

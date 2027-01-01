@@ -2,18 +2,12 @@ import { useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
 import arrowLeft from '@/assets/arrow-left.svg'
 import arrowRight from '@/assets/arrow-right.svg'
-
-interface HeroSlide {
-  badge: string
-  title: string
-  meta: string
-  description: string
-  image: string
-}
+import type { MediaItem } from '@/types/media.types'
+import { getMediaMeta, getReleaseLabel } from '@/utils/formatMedia'
 
 const minSwipeDistance = 40
 
-function HeroBanner({ slides }: { slides: HeroSlide[] }) {
+function HeroBanner({ slides }: { slides: MediaItem[] }) {
   const [current, setCurrent] = useState(0)
   const touchStartX = useRef(0)
   const slide = slides[current]
@@ -40,8 +34,8 @@ function HeroBanner({ slides }: { slides: HeroSlide[] }) {
       >
         {slides.map((item, index) => (
           <img
-            key={item.title}
-            src={item.image}
+            key={item.id}
+            src={item.backdropUrl ?? undefined}
             alt=""
             className={`absolute inset-0 size-full object-cover object-[50%_25%] transition-opacity duration-500 motion-reduce:transition-none ${
               index === current ? 'opacity-100' : 'opacity-0'
@@ -55,15 +49,17 @@ function HeroBanner({ slides }: { slides: HeroSlide[] }) {
           className="absolute inset-x-[15px] top-[211px] animate-slide-in motion-reduce:animate-none lg:inset-x-auto lg:top-auto lg:bottom-[136px] lg:left-16 lg:w-[560px]"
         >
           <span className="block w-fit rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-on-accent lg:px-3 lg:py-1.5 lg:text-[13px]">
-            {slide.badge}
+            {getReleaseLabel(slide.releaseDate) ?? 'Популярне'}
           </span>
-          <h2 className="mt-2.5 text-[30px] leading-9 font-bold lg:mt-3.5 lg:text-[52px] lg:leading-[54.6px]">
+          <h2 className="mt-2.5 line-clamp-2 text-[30px] leading-9 font-bold lg:mt-3.5 lg:text-[52px] lg:leading-[54.6px]">
             {slide.title}
           </h2>
           <p className="mt-1.5 text-[13px] leading-4 text-fg-secondary lg:mt-[18px] lg:text-sm lg:leading-[17px]">
-            {slide.meta}
+            {getMediaMeta(slide)}
           </p>
-          <p className="mt-4 hidden leading-6 text-fg-secondary lg:block">{slide.description}</p>
+          <p className="mt-4 hidden leading-6 text-fg-secondary lg:line-clamp-3">
+            {slide.shortDescription}
+          </p>
         </div>
 
         <div className="absolute inset-x-[15px] bottom-[15px] flex gap-2 text-[15px] leading-[18px] font-bold lg:right-auto lg:bottom-[72px] lg:left-16 lg:gap-3 lg:text-base">
@@ -106,7 +102,7 @@ function HeroBanner({ slides }: { slides: HeroSlide[] }) {
       <div className="mt-2 flex h-[18px] justify-center lg:absolute lg:right-[21px] lg:bottom-[18px] lg:mt-0">
         {slides.map((item, index) => (
           <button
-            key={item.title}
+            key={item.id}
             type="button"
             onClick={() => setCurrent(index)}
             aria-label={`Слайд ${index + 1}: ${item.title}`}

@@ -7,6 +7,7 @@
         string? ShortDescription,
         string Type,
         string? PosterUrl,
+        string? BackdropUrl,
         DateOnly? ReleaseDate,
         double? Score,
         string? AgeRating,

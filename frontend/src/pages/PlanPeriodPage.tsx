@@ -82,12 +82,12 @@ function PlanPeriodPage() {
         </span>
       </div>
 
-      <button
-        type="button"
-        className="mx-auto mt-[29px] block h-[52px] w-full max-w-[440px] cursor-pointer rounded-[10px] md:mt-[39px] md:rounded-lg bg-accent text-[15px] font-bold text-on-accent hover:brightness-110"
+      <Link
+        to={`/plans/checkout?plan=${plan.id}&period=${selected}`}
+        className="mx-auto mt-[29px] flex h-[52px] w-full max-w-[440px] items-center justify-center rounded-[10px] bg-accent text-[15px] font-bold text-on-accent hover:brightness-110 md:mt-[39px] md:rounded-lg"
       >
         Продовжити до оплати
-      </button>
+      </Link>
       <Link
         to="/plans"
         className="mx-auto mt-5 block w-fit text-sm leading-[17px] font-bold text-accent md:mt-[22px] md:font-normal hover:underline"

@@ -1,6 +1,6 @@
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { getErrorStatus, tooManyRequestsMessage } from '../../lib/errors'
 import { loginSchema, type LoginFormValues } from '../../lib/validations'
 import { useLogin } from '../../hooks/useAuth'
@@ -34,7 +34,6 @@ function getLoginError(error: Error) {
 }
 
 function LoginForm() {
-  const navigate = useNavigate()
   const location = useLocation()
   const loginUser = useLogin()
   const message = (location.state as { message?: string } | null)?.message
@@ -53,7 +52,6 @@ function LoginForm() {
 
   const onSubmit = (values: LoginFormValues) => {
     loginUser.mutate(values, {
-      onSuccess: () => navigate('/'),
       onError: (error) => setError('root', { message: getLoginError(error) }),
     })
   }
@@ -112,7 +110,7 @@ function LoginForm() {
 
       <p className={bottomTextClass}>
         Немає акаунта?{' '}
-        <Link to="/register" className="font-bold text-accent">
+        <Link to="/register" state={location.state} className="font-bold text-accent">
           Зареєструватися
         </Link>
       </p>

@@ -52,3 +52,18 @@ export type RegisterFormValues = z.infer<typeof registerSchema>
 export type LoginFormValues = z.infer<typeof loginSchema>
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>
+
+function isCardActive(expiry: string) {
+  const [month, year] = expiry.split(' / ').map(Number)
+  return new Date(2000 + year, month) > new Date()
+}
+
+export const cardSchema = z.object({
+  cardNumber: z.string().regex(/^(\d{4} ){3}\d{4}$/, 'Вкажіть 16 цифр номера'),
+  expiry: z
+    .string()
+    .regex(/^(0[1-9]|1[0-2]) \/ \d{2}$/, 'Вкажіть місяць і рік')
+    .refine(isCardActive, 'Термін дії минув'),
+  cvv: z.string().regex(/^\d{3}$/, 'Вкажіть 3 цифри'),
+  cardHolder: z.string().trim().min(1, 'Вкажіть ім’я власника').max(50, 'Не більше 50 символів'),
+})

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
 import { getErrorStatus, tooManyRequestsMessage } from '../../lib/errors'
 import { loadGoogleScript } from '../../lib/google'
 import { useGoogleLogin } from '../../hooks/useAuth'
@@ -15,7 +14,6 @@ function GoogleButton({ rememberMe = false }: GoogleButtonProps) {
   const handleCodeRef = useRef<(code: string) => void>(() => {})
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
-  const navigate = useNavigate()
   const googleLogin = useGoogleLogin()
 
   useEffect(() => {
@@ -23,7 +21,6 @@ function GoogleButton({ rememberMe = false }: GoogleButtonProps) {
       googleLogin.mutate(
         { code, rememberMe },
         {
-          onSuccess: () => navigate('/'),
           onError: (error) => {
             const status = getErrorStatus(error)
             if (status === 403) {

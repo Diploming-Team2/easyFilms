@@ -22,6 +22,7 @@ namespace backend.Infrastructure
         public DbSet<UserActorSubscription> UserActorSubscriptions { get; set; } = default!;
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = default!;
         public DbSet<Review> Reviews { get; set; }
+        public DbSet<Subscription> Subscriptions { get; set; } = default!;
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -34,6 +35,19 @@ namespace backend.Infrastructure
             modelBuilder.Entity<MediaItem>()
                 .Property(m => m.Type)
                 .HasConversion<string>();
+
+            modelBuilder.Entity<Subscription>()
+                .HasKey(s => s.UserId);
+
+            modelBuilder.Entity<Subscription>()
+                .Property(s => s.Plan)
+                .HasConversion<string>();
+
+            modelBuilder.Entity<Subscription>()
+                .HasOne(s => s.User)
+                .WithOne()
+                .HasForeignKey<Subscription>(s => s.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<MediaItem>()
                 .HasMany(m => m.Seasons)

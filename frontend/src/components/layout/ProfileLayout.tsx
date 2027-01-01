@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import Breadcrumbs from '@/components/ui/Breadcrumbs'
 import Avatar from '@/components/ui/Avatar'
+import PlanCard from '@/components/profile/PlanCard'
 import { EditProfileModal } from '@/components/profile/EditProfileModal'
 import { useProfile } from '@/hooks/useUserProfile'
 
@@ -36,7 +37,8 @@ function ProfileLayout() {
                 { label: 'Профіль' },
                 ]}
             />
-            <div className="flex items-center gap-8 mt-10">
+            <div className="mt-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-8">
               <Avatar src={profile?.profilePictureUrl} name={primaryName ?? undefined} size="lg" />
                 <div>
                   <h1 className="text-3xl font-bold text-fg mt-8">
@@ -58,6 +60,8 @@ function ProfileLayout() {
                       Редагувати профіль
                   </button>
                 </div>
+            </div>
+            <PlanCard />
             </div>
         </div>
       <nav className="mt-14 flex gap-6 border-b border-line">

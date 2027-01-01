@@ -35,3 +35,7 @@ export const plans: Plan[] = [
 export function formatPrice(price: number) {
   return `${price.toLocaleString('uk-UA')} ₴`
 }
+
+export function findPlan(id: string | null | undefined) {
+  return plans.find((plan) => plan.id === id?.toLowerCase())
+}

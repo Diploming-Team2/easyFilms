@@ -554,6 +554,35 @@ namespace backend.Migrations
                     b.ToTable("Seasons");
                 });
 
+            modelBuilder.Entity("backend.Models.Subscription", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsCancelled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PeriodMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Plan")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Price")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("Subscriptions");
+                });
+
             modelBuilder.Entity("backend.Models.UserActorSubscription", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -773,6 +802,17 @@ namespace backend.Migrations
                         .IsRequired();
 
                     b.Navigation("MediaItem");
+                });
+
+            modelBuilder.Entity("backend.Models.Subscription", b =>
+                {
+                    b.HasOne("backend.Models.ApplicationUser", "User")
+                        .WithOne()
+                        .HasForeignKey("backend.Models.Subscription", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("backend.Models.UserActorSubscription", b =>

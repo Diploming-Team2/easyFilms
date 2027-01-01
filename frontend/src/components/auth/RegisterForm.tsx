@@ -1,6 +1,6 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { isAxiosError } from 'axios'
 import { getErrorStatus, tooManyRequestsMessage } from '../../lib/errors'
 import { registerSchema, type RegisterFormValues } from '../../lib/validations'
@@ -20,7 +20,7 @@ import {
 } from './formStyles'
 
 function RegisterForm() {
-  const navigate = useNavigate()
+  const location = useLocation()
   const registerUser = useRegister()
 
   const {
@@ -37,7 +37,6 @@ function RegisterForm() {
     registerUser.mutate(
       { email: values.email, password: values.password },
       {
-        onSuccess: () => navigate('/'),
         onError: (error) => {
           const serverErrors = isAxiosError(error) ? error.response?.data?.errors : undefined
           if (getErrorStatus(error) === 429) {
@@ -129,7 +128,7 @@ function RegisterForm() {
 
       <p className={bottomTextClass}>
         Вже маєте акаунт?{' '}
-        <Link to="/login" className="font-bold text-accent">
+        <Link to="/login" state={location.state} className="font-bold text-accent">
           Увійти
         </Link>
         <span className="hidden lg:inline">

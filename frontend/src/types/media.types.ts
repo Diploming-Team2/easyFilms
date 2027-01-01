@@ -18,3 +18,14 @@ export interface ContinueWatchingItem { // GET: api/WatchHistory
   isFinished: boolean
   lastWatchedAt: string
 }
+
+export interface MediaItem { // GET: api/Media
+  id: string
+  title: string
+  shortDescription: string | null
+  posterUrl: string | null
+  backdropUrl: string | null
+  releaseDate: string | null
+  score: number | null
+  genres: string[]
+}

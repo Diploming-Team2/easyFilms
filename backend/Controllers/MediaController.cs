@@ -99,8 +99,12 @@ namespace backend.Controllers
             var page = Math.Max(1, filter.Page);
             var pageSize = Math.Clamp(filter.PageSize, 1, 100);
 
+            var sortByScore = string.Equals(filter.SortBy, "score", StringComparison.OrdinalIgnoreCase);
+
             var mediaCards = await query
-                .OrderByDescending(m => m.ReleaseDate)
+                .OrderByDescending(m => sortByScore ? m.Ratings.Average(r => r.Score) ?? 0 : 0)
+                .ThenByDescending(m => m.ReleaseDate.HasValue)
+                .ThenByDescending(m => m.ReleaseDate)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .Select(m => new MediaCardDto
@@ -110,6 +114,7 @@ namespace backend.Controllers
                      m.ShortDescription,
                      m.Type.ToString(),
                      m.PosterUrl,
+                     m.BackdropUrl,
                      m.ReleaseDate,
                      m.Ratings.Any(r => r.Score != null) ? (double?)Math.Round(m.Ratings.Average(r => r.Score)!.Value, 1) : null,
                      m.AgeRating,
@@ -137,6 +142,7 @@ namespace backend.Controllers
                     m.ShortDescription,
                     m.Type.ToString(),
                     m.PosterUrl,
+                    m.BackdropUrl,
                     m.ReleaseDate,
                     m.Ratings.Any(r => r.Score != null) ? (double?)Math.Round(m.Ratings.Average(r => r.Score)!.Value, 1) : null,
                     m.AgeRating,
